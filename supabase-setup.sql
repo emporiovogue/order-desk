@@ -114,6 +114,12 @@ drop policy if exists "admin deletes orders" on public.orders;
 create policy "admin deletes orders" on public.orders for delete to authenticated
   using (public.my_role() = 'admin');
 
+-- Table access for logged-in users (the security rules above still decide which rows)
+grant usage on schema public to authenticated;
+grant select, update, delete on public.profiles to authenticated;
+grant select, update on public.settings to authenticated;
+grant select, insert, update, delete on public.orders to authenticated;
+
 -- ---------- 4. Live updates ----------
 -- So a change on one phone shows on every other phone within a second.
 alter table public.orders replica identity full;
