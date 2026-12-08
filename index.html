@@ -919,7 +919,7 @@ $('#npanel').addEventListener('click',e=>{
   const li=e.target.closest('[data-nopen]');if(li){$('#npanel').hidden=true;openDrawer(li.dataset.nopen)}
 });
 document.addEventListener('click',e=>{if(!$('#npanel').hidden&&!e.target.closest('.bellw'))$('#npanel').hidden=true});
-function openPending(){if(!pendingOpen||!loaded)return;const id=pendingOpen;if(orders.some(o=>o.id===id)){pendingOpen=null;openDrawer(id)}}
+function openPending(){if(!pendingOpen||!loaded)return;const id=pendingOpen;pendingOpen=null;if(orders.some(o=>o.id===id))openDrawer(id);else toast('This order has been deleted.')}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const m=e.data&&e.data.type==='open'&&String(e.data.url||'').match(/#order-(.+)$/);if(m){pendingOpen=m[1];openPending()}});
 
 /* ---------- install ---------- */
