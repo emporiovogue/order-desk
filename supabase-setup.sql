@@ -184,7 +184,7 @@ grant execute on function public.unregister_push(text) to authenticated;
 create or replace function public.push_config()
 returns jsonb language sql security definer set search_path = public as $$
   select coalesce(jsonb_object_agg(name, decrypted_secret), '{}'::jsonb)
-  from vault.decrypted_secrets where name in ('order_push_hook','vapid_public','vapid_private')
+  from vault.decrypted_secrets where name in ('order_push_hook','vapid_public','vapid_private','shopify_hook')
 $$;
 revoke execute on function public.push_config() from public, anon, authenticated;
 grant execute on function public.push_config() to service_role;
@@ -193,6 +193,7 @@ create or replace function public.notify_new_order()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare s text;
 begin
+  if new.source = 'import' then return new; end if;
   select decrypted_secret into s from vault.decrypted_secrets where name = 'order_push_hook';
   if s is null then return new; end if;
   perform net.http_post(
@@ -211,5 +212,17 @@ create trigger orders_notify_new after insert on public.orders for each row exec
 grant usage on schema public to service_role;
 grant select on public.profiles to service_role;
 grant select, delete on public.push_subs to service_role;
+
+-- ---------- 7. Shopify orders (Emporio Vogue) ----------
+-- Needs the "shopify-order" Edge Function and a Vault secret named shopify_hook.
+alter table public.orders add column if not exists source text not null default '';
+alter table public.orders add column if not exists shopify_id text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'orders_shopify_id_key') then
+    alter table public.orders add constraint orders_shopify_id_key unique (shopify_id);
+  end if;
+end $$;
+grant select, insert on public.orders to service_role;
+-- push_config() also returns 'shopify_hook', and notify_new_order() skips rows with source = 'import'.
 
 -- Done. Now go back to the setup guide (README) for the next step.

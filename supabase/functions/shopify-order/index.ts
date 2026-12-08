@@ -55,6 +55,11 @@ Deno.serve(async (req) => {
   let o: any;
   try { o = await req.json(); } catch { return json({ error: "bad body" }, 400); }
   if (!o?.id || !o?.name) return json({ ok: true, skipped: "not an order" });
+  // Shopify's "Send test notification" button: confirm the connection, don't add a fake order
+  if (req.headers.get("x-shopify-test") === "true" || String(o.id) === "820982911946154508") {
+    console.log("Shopify test webhook received", o.name);
+    return json({ ok: true, test: true });
+  }
 
   const items: any[] = o.line_items ?? [];
   const props = (li: any) => (li.properties ?? []).filter((p: any) => p?.name && p.value !== "" && p.value != null);

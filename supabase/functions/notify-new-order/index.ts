@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
   const { data: subs } = await sb.from("push_subs").select("endpoint, sub").in("user_id", ids);
   const detail = [r.customer, r.brand].filter(Boolean).join(" · ");
   const payload = JSON.stringify({
-    title: `New order ${r.order_no ?? ""}`.trim(),
+    title: `New ${r.source === "shopify" ? "Shopify " : ""}order ${r.order_no ?? ""}`.trim(),
     body: [detail, who?.name ? `Added by ${who.name}` : ""].filter(Boolean).join(" — ") || "Tap to open it.",
     url: `./#order-${r.id}`,
     tag: `order-${r.id}`,
