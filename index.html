@@ -70,8 +70,15 @@ label input,label select,label textarea{color:var(--ink);font-weight:400}
 .auth{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}
 .abox{width:min(400px,100%);padding:32px 28px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.01em}
-.brand i{width:28px;height:28px;border-radius:8px;background:var(--ink);display:grid;place-items:center;flex:none}
-.brand i::after{content:"";width:10px;height:13px;border:2px solid var(--surface);border-radius:3px}
+.brand .lg{width:30px;height:30px;border-radius:50%;flex:none;display:block}
+.splash{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.splash img{width:88px;height:88px;border-radius:50%;animation:breathe 1.6s ease-in-out infinite}
+.splash b{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.splash span{color:var(--mut);font-size:13px}
+.splash i{display:block;width:120px;height:3px;border-radius:3px;background:var(--line);overflow:hidden;position:relative}
+.splash i::after{content:"";position:absolute;inset:0 auto 0 0;width:40%;border-radius:3px;background:var(--ink);animation:slidebar 1.2s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(.94)}}
+@keyframes slidebar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 .abox h1{font-size:20px;margin:22px 0 4px}
 .abox p{color:var(--mut);margin:0 0 20px}
 .abox form{display:flex;flex-direction:column;gap:14px}
@@ -80,7 +87,7 @@ label input,label select,label textarea{color:var(--ink);font-weight:400}
 </style>
 <div class="auth" id="auth">
   <div class="abox card" id="aLogin" hidden>
-    <div class="brand"><i></i>Order Desk</div>
+    <div class="brand"><img class="lg" src="icons/logo-256.png" alt="">Order Desk</div>
     <h1 id="aTitle">Sign in</h1>
     <p id="aSub">Sign in to see your team's orders.</p>
     <form id="aForm" novalidate>
@@ -93,17 +100,17 @@ label input,label select,label textarea{color:var(--ink);font-weight:400}
     <button class="linkb" id="aSwap">New to the team? Create an account</button>
   </div>
   <div class="abox card" id="aWait" hidden>
-    <div class="brand"><i></i>Order Desk</div>
+    <div class="brand"><img class="lg" src="icons/logo-256.png" alt="">Order Desk</div>
     <h1>Waiting for approval</h1>
     <p id="aWaitTxt">Your account is waiting for approval. Ask your admin to approve you in Team.</p>
     <div style="display:flex;gap:8px"><button class="btn pri" id="aCheck">Check again</button><button class="btn" data-signout>Sign out</button></div>
   </div>
   <div class="abox card" id="aSetup" hidden>
-    <div class="brand"><i></i>Order Desk</div>
+    <div class="brand"><img class="lg" src="icons/logo-256.png" alt="">Order Desk</div>
     <h1>Not connected yet</h1>
     <p>This app isn't connected to a database. Open <b>config.js</b> on GitHub and paste your Supabase Project URL and publishable key.</p>
   </div>
-  <div class="abox" id="aLoad"><div class="brand"><i></i>Order Desk</div><p style="margin-top:14px">Loading…</p></div>
+  <div class="splash" id="aLoad"><img src="icons/logo-256.png" alt=""><b>Order Desk</b><i></i><span>Loading your orders…</span></div>
 </div>
 
 <!-- ============ APP SHELL ============ -->
@@ -170,7 +177,7 @@ label input,label select,label textarea{color:var(--ink);font-weight:400}
 </style>
 <div class="shell" id="app" hidden>
   <aside class="side">
-    <div class="brand"><i></i><span>Order Desk</span></div>
+    <div class="brand"><img class="lg" src="icons/logo-256.png" alt=""><span>Order Desk</span></div>
     <nav class="nav" id="nav">
       <button data-page="dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span class="lbl">Dashboard</span></button>
       <button data-page="orders"><svg viewBox="0 0 24 24"><path d="M6 3h12l1 4H5z"/><path d="M5 7v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7"/><path d="M9 11h6"/></svg><span class="lbl">Orders</span></button>
@@ -511,10 +518,11 @@ async function loadProfiles(){
 }
 function perms(){['nTeam','nSet','mTeam','mSet','admSep'].forEach(id=>$('#'+id).hidden=!canEdit);$('#meAv').textContent=ini(me.name);$('#meName').textContent=me.name||'You';$('#meRole').textContent=ROLES[me.role]}
 async function enterApp(){
-  inApp=true;canEdit=me.role==='admin';$('#auth').hidden=true;$('#app').hidden=false;perms();
+  inApp=true;canEdit=me.role==='admin';perms();showAuth('aLoad');inApp=true;
   if(location.hash&&PAGES[location.hash.slice(1)])page=location.hash.slice(1);
   render();
   await Promise.all([loadSettings(),loadProfiles()]);await loadOrders();
+  $('#auth').hidden=true;$('#app').hidden=false;render();
   if(chan)sb.removeChannel(chan);
   chan=sb.channel('desk')
     .on('postgres_changes',{event:'*',schema:'public',table:'orders'},x=>{
