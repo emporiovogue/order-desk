@@ -609,12 +609,12 @@ const ROLES={pending:'Waiting (no access)',worker:'Team member',admin:'Admin'};
 const PAGES={dashboard:['Dashboard','Overview'],orders:['Orders','All orders'],mine:['Orders','Assigned to me'],late:['Orders','Overdue'],dues:['Dues & payments','What you owe your vendors'],bills:['Bills','Every bill from your vendors'],vendors:['Vendors','Your suppliers and what you owe each'],tasks:['Tasks','Jobs on your orders, who has them and when they are due'],flows:['Workflows','Step-by-step jobs you hand out in one go']};
 const TASK_PAGES=['tasks','flows'];
 const MONEY_PAGES=['dues','bills','vendors'];
-const PERMS=[['orders_add','Add orders'],['orders_edit','Edit orders and move stages'],['orders_delete','Delete orders'],['tasks_assign','Assign tasks to others'],['money_view','See money (dues, bills, vendors)'],['money_edit','Manage money (add bills, record payments)']];
+const PERMS=[['orders_add','Add orders'],['orders_edit','Edit orders and move stages'],['orders_delete','Delete orders'],['tasks_assign','Assign tasks to others'],['money_view','See money (dues, bills, vendors)'],['money_edit','Manage money (add bills, record payments)'],['bills_edit','Edit or delete bills']];
 const ls={get(k){try{return localStorage.getItem('od.'+k)}catch{return null}},set(k,v){try{localStorage.setItem('od.'+k,v)}catch{}}};
 
 let sb=null,me=null,myId=null,canEdit=false,inApp=false,chan=null,selfChan=null;
 const can=p=>!!me&&(me.role==='admin'||(me.role==='worker'&&!!(me.perms||{})[p]));
-const canMoney=()=>can('money_view')||can('money_edit');
+const canMoney=()=>can('money_view')||can('money_edit')||can('bills_edit');
 let orders=[],profiles=[],cfg=DEF,loaded=false;
 let page=ls.get('page')||'dashboard',mode=ls.get('view')==='list'?'list':'board',range=+(ls.get('range')||30),q='',fb=ls.get('brand')||'',fs='',openId=null,lbIdx=0,signup=false;
 const chains={};
@@ -1061,7 +1061,7 @@ function teamDlg(){
   $('#mbox').onclick=e=>{if(e.target.id==='tCopy'){navigator.clipboard&&navigator.clipboard.writeText(link).then(()=>toast('Link copied.'),()=>{$('#tLink').select()})}};
   $('#mbox').onchange=async e=>{const el=e.target;let id,patch,msg;
     if(el.dataset.perm){id=el.dataset.uid;const p=profiles.find(x=>x.id===id);const pr={...(p.perms||{})};pr[el.dataset.perm]=el.checked;
-      if(el.dataset.perm==='money_edit'&&el.checked)pr.money_view=true;if(el.dataset.perm==='money_view'&&!el.checked)pr.money_edit=false;
+      if((el.dataset.perm==='money_edit'||el.dataset.perm==='bills_edit')&&el.checked)pr.money_view=true;if(el.dataset.perm==='money_view'&&!el.checked){pr.money_edit=false;pr.bills_edit=false}
       if(el.dataset.perm==='orders_delete'&&el.checked)pr.orders_edit=true;if(el.dataset.perm==='orders_edit'&&!el.checked)pr.orders_delete=false;
       patch={perms:pr};msg=`Access updated for ${p.name||'teammate'}.`}
     else if(el.dataset.tr){id=el.dataset.tr;patch={role:el.value};msg='Access updated.'}
@@ -1259,6 +1259,7 @@ function vendorForm(id){
 }
 function billForm(vid,bid){
   const b=bills.find(x=>x.id===bid)||null;
+  if(b&&!can('bills_edit')){toast("You don't have access to edit or delete bills. Ask your admin.");return}
   if(!vendors.length){vendorForm();return}
   const due=new Date(Date.now()+7*DAY);
   openModal(`<h2>${b?'Edit bill':'Add a bill'}</h2><form id="bf" novalidate><div class="g2">
@@ -1321,7 +1322,7 @@ function payForm(vid,bid){
     }catch(x){$('#pErr').textContent=mErr(x);$('#pSave').disabled=false;$('#pSave').textContent='Save payment'}});
 }
 function billView(id){
-  const b=bills.find(x=>x.id===id);if(!b)return;const ed=can('money_edit');
+  const b=bills.find(x=>x.id===id);if(!b)return;const ed=can('money_edit'),be=can('bills_edit');
   const ps=pays.filter(p=>(p.alloc||[]).some(a=>a.bill===id)).map(p=>[p,(p.alloc||[]).filter(a=>a.bill===id).reduce((s,a)=>s+(+a.amount),0)]);
   const phs=(b.photos||[]);
   openModal(`<h2>${esc(b.bill_no||'Bill')} · ${esc(vname(b.vendor_id))}</h2><p class="hint">${esc(b.note||'')}</p><div class="alloc">
@@ -1330,7 +1331,10 @@ function billView(id){
    <div><span>Paid</span><span class="num" style="color:var(--good-ink)">${rs(b.paid)}</span></div><div><span><b>Left to pay</b></span><b class="num">${rs(bleft(b))}</b></div></div>
    ${ps.length?`<h3>Paid by</h3><div class="alloc">${ps.map(([p,a])=>`<div><span>${esc(fmtD(p.paid_on))} · ${esc([p.method,p.ref].filter(Boolean).join(' '))}${unalloc(p)>0.004?` <span style="color:var(--good-ink);font-size:12px">(${rs(unalloc(p))} went to advance)</span>`:''}</span><span class="num">${rs(a)}</span></div>`).join('')}</div>`:''}
    ${phs.length?`<h3>Bill photos</h3><div class="mph">${phs.map(x=>/^image\//.test(x.type||'image/')?`<a href="#" data-dl="${esc(x.path)}" data-name="${esc(x.name||'bill')}">${img(x.path,'',x.name)}</a>`:`<a href="#" class="btn" data-dl="${esc(x.path)}" data-name="${esc(x.name||'bill')}">${esc(x.name||'File')}</a>`).join('')}</div>`:''}
-   <div class="err" id="bvErr"></div><div class="acts">${ed?`<button class="btn" data-mact="editb" data-b2="${esc(id)}">Edit or delete</button>`:''}<button class="btn" data-mclose>Close</button>${ed&&bleft(b)>0?`<button class="btn pri" data-mact="pay" data-b2="${esc(id)}">Pay this bill</button>`:''}</div>`);
+   <div class="err" id="bvErr"></div><div class="warnb" id="bvWarn" hidden></div><div class="acts">${be?`<button class="btn" id="bvDel" style="margin-right:auto;color:var(--late)">Delete bill</button><button class="btn" data-mact="editb" data-b2="${esc(id)}">Edit</button>`:''}<button class="btn" data-mclose>Close</button>${ed&&bleft(b)>0?`<button class="btn pri" data-mact="pay" data-b2="${esc(id)}">Pay this bill</button>`:''}</div>`);
+  const bd=$('#bvDel');if(bd)bd.addEventListener('click',async()=>{if(!bd.dataset.sure){bd.dataset.sure=1;bd.textContent='Tap again to delete';const w=$('#bvWarn');w.hidden=false;w.textContent=+b.paid>0?`${rs(b.paid)} is already paid on this bill. Deleting it moves that money to ${vname(b.vendor_id)}'s other unpaid bills first, then to advance.`:'This bill has no payments. It will be deleted.';return}
+    bd.disabled=true;const {error}=await sb.rpc('delete_bill',{p_id:id});if(error){$('#bvErr').textContent=mErr(error);bd.disabled=false;return}
+    if(phs.length)sb.storage.from(BUCKET).remove(phs.map(x=>x.path));closeModal();await loadMoney();const a=vcredit(b.vendor_id);toast(a>0.004&&+b.paid>0?`Bill deleted. ${vname(b.vendor_id)} now has ${rs(a)} advance.`:'Bill deleted.')});
 }
 async function undoPayment(id,btn){
   if(!btn.dataset.sure){btn.dataset.sure=1;btn.textContent='Tap again to undo';setTimeout(()=>{if(btn.isConnected){delete btn.dataset.sure;btn.textContent='Undo'}},4000);return}

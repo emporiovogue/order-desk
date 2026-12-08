@@ -71,6 +71,7 @@ Order Desk is your team's order tracker. It holds order photos, design files, pr
 | Assign tasks to others | Give tasks to anyone, start workflows, follow up, edit workflows |
 | See money | Dues & payments, Bills and Vendors pages (read only) |
 | Manage money | Add vendors and bills, record and undo payments |
+| Edit or delete bills | Change any bill (amount, dates, number) or delete it |
 
 New team members start with Add orders and Edit orders on, and no money access. Admins can do everything. To take away someone's access, set them back to **Waiting (no access)**.
 
