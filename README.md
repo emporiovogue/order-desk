@@ -59,10 +59,19 @@ Order Desk is your team's order tracker. It holds order photos, design files, pr
 
 1. Send your team the app link on WhatsApp.
 2. Each person opens it, taps **Create account**, and picks a username and password.
-3. They see "waiting for approval". On your phone, open **Menu → Team and approvals**. People waiting appear at the top, highlighted. Change them to **Team member**.
+3. They see "waiting for approval". Open **Team & access** (sidebar, or Menu → Team and access on a phone). People waiting appear at the top, highlighted. Change them to **Team member**.
 4. Their screen opens by itself.
+5. Under each team member, tick what they're allowed to do. Changes apply on their phone straight away.
 
-To take away someone's access, set them back to **Waiting (no access)**.
+| Switch | What it allows |
+|---|---|
+| Add orders | Quick Add, new orders |
+| Edit orders and move stages | Change details, upload photos and files, move stages, add tracking |
+| Delete orders | Delete an order and its files |
+| See money | Dues & payments, Bills and Vendors pages (read only) |
+| Manage money | Add vendors and bills, record and undo payments |
+
+New team members start with Add orders and Edit orders on, and no money access. Admins can do everything. To take away someone's access, set them back to **Waiting (no access)**.
 
 ## Install on phones
 
@@ -103,6 +112,18 @@ New orders from emporiovogue.com arrive in Order Desk automatically (stage **New
 The connection is a Shopify webhook: Shopify admin → Settings → Notifications → Webhooks → **Order creation**, JSON, pointing at the `shopify-order` function address (with its private `key`). Order Desk only reads from Shopify; fulfil orders in Shopify as usual.
 
 **Order photos:** custom "Design Your Own" orders show the customer's front and back design previews. Stock jackets show up to 5 product photos (front, back, sleeves). The database keeps a copy of the store's product photos and refreshes it every 6 hours, so new products are picked up automatically.
+
+## Vendors, bills and dues
+
+The **Money** section (Dues & payments, Bills, Vendors) tracks what you owe your suppliers.
+
+- **Add a vendor** once (name, what they supply, WhatsApp number, payment terms).
+- **Add a bill** when stock arrives: amount, bill and due date, the orders it's for, and a photo of the paper bill.
+- **Record payment** (cash, bank transfer, JazzCash, Easypaisa or cheque) with a receipt photo. It pays the oldest unpaid bills first, or the bill you choose. Anything extra is kept as an advance with that vendor.
+- **Dues & payments** shows total due, overdue, due this week and paid this month. Overdue bills are counted on the sidebar.
+- Each vendor has a ledger with a running balance and a WhatsApp button. A payment entered by mistake can be undone there.
+
+Only admins and team members with the money switches can see or change any of this, and the database enforces it as well.
 
 ## Good to know
 
