@@ -86,6 +86,16 @@ The app gets its own icon and opens full screen like a normal app.
 
 **What only the Admin can do:** delete orders, change stages and brands (**Menu → Stages and brands**), and approve team members.
 
+## Notifications
+
+When anyone adds an order, everyone else on the team gets a notification.
+
+- **In the app:** the 🔔 bell at the top shows a count of new orders. Tap it to see the list, then tap an order to open it.
+- **On the phone, even when the app is closed:** each person taps the bell, then **Turn on** (once per phone or computer).
+  - **Android / computer (Chrome, Edge):** works straight away.
+  - **iPhone:** first add the app to the Home Screen (Share → Add to Home Screen), open it from there, then tap the bell → **Turn on**. iPhone only allows notifications for apps on the Home Screen.
+- Signing out stops notifications on that device.
+
 ## Good to know
 
 - **Free plan pause:** Supabase pauses free projects after about a week with **no use at all**. If your team uses the app daily, this won't happen. If it ever pauses, log in to supabase.com, open the project, and click **Resume project**. Your data is kept. To remove the pause completely, upgrade the project to the Pro plan.

@@ -150,4 +150,66 @@ drop policy if exists "admin deletes order files" on storage.objects;
 create policy "admin deletes order files" on storage.objects for delete to authenticated
   using (bucket_id = 'order-files' and public.my_role() = 'admin');
 
+-- ---------- 6. Phone notifications for new orders ----------
+-- Needs the "notify-new-order" Edge Function (supabase/functions/notify-new-order)
+-- and three Vault secrets: order_push_hook (random text), vapid_public, vapid_private.
+create extension if not exists pg_net with schema extensions;
+
+create table if not exists public.push_subs (
+  endpoint   text primary key,
+  user_id    uuid not null references public.profiles(id) on delete cascade,
+  sub        jsonb not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subs_user_idx on public.push_subs (user_id);
+alter table public.push_subs enable row level security;
+revoke all on public.push_subs from anon, authenticated;
+
+create or replace function public.register_push(p_endpoint text, p_sub jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(public.my_role(), '') not in ('worker','admin') then raise exception 'not approved'; end if;
+  insert into public.push_subs (endpoint, user_id, sub) values (p_endpoint, auth.uid(), p_sub)
+  on conflict (endpoint) do update set user_id = excluded.user_id, sub = excluded.sub, created_at = now();
+end $$;
+create or replace function public.unregister_push(p_endpoint text)
+returns void language sql security definer set search_path = public as $$
+  delete from public.push_subs where endpoint = p_endpoint and user_id = auth.uid()
+$$;
+revoke execute on function public.register_push(text, jsonb) from public, anon;
+revoke execute on function public.unregister_push(text) from public, anon;
+grant execute on function public.register_push(text, jsonb) to authenticated;
+grant execute on function public.unregister_push(text) to authenticated;
+
+create or replace function public.push_config()
+returns jsonb language sql security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(name, decrypted_secret), '{}'::jsonb)
+  from vault.decrypted_secrets where name in ('order_push_hook','vapid_public','vapid_private')
+$$;
+revoke execute on function public.push_config() from public, anon, authenticated;
+grant execute on function public.push_config() to service_role;
+
+create or replace function public.notify_new_order()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare s text;
+begin
+  select decrypted_secret into s from vault.decrypted_secrets where name = 'order_push_hook';
+  if s is null then return new; end if;
+  perform net.http_post(
+    url := 'https://evjigbzcwytqssrtdfup.supabase.co/functions/v1/notify-new-order',
+    headers := jsonb_build_object('Content-Type','application/json','x-hook-secret', s),
+    body := jsonb_build_object('record', jsonb_build_object('id', new.id, 'order_no', new.order_no,
+      'customer', new.customer, 'brand', new.brand, 'created_by', new.created_by)),
+    timeout_milliseconds := 8000);
+  return new;
+exception when others then return new;
+end $$;
+revoke execute on function public.notify_new_order() from public, anon, authenticated;
+drop trigger if exists orders_notify_new on public.orders;
+create trigger orders_notify_new after insert on public.orders for each row execute function public.notify_new_order();
+
+grant usage on schema public to service_role;
+grant select on public.profiles to service_role;
+grant select, delete on public.push_subs to service_role;
+
 -- Done. Now go back to the setup guide (README) for the next step.

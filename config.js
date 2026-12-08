@@ -13,5 +13,8 @@ window.ORDER_DESK_CONFIG = {
 
   // Team members log in with a simple username like "ali".
   // Behind the scenes it becomes ali@squarfit.com. No email is ever sent to it.
-  USERNAME_DOMAIN: "squarfit.com"
+  USERNAME_DOMAIN: "squarfit.com",
+
+  // Public key for phone notifications (safe to share; the private half stays in Supabase Vault)
+  VAPID_PUBLIC_KEY: "BMQpzHiuDOPoa9obKcgtd2QXfNvsVj1szJ928nVUZBWYqOJwxO1Ew8FwSwfWczers-QUk2niRn3re-lkSkhIxdw"
 };

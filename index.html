@@ -138,6 +138,24 @@ label input,label select,label textarea{color:var(--ink);font-weight:400}
 .search svg{position:absolute;left:10px;top:50%;width:15px;height:15px;transform:translateY(-50%);stroke:var(--mut);fill:none;stroke-width:2}
 .search input{padding-left:32px;background:var(--soft);border-color:var(--line)}
 .top .gap{flex:1}
+.bellw{position:relative}
+.bell{width:36px;height:36px;border-radius:50%;border:1px solid var(--line2);background:var(--surface);display:grid;place-items:center;position:relative;color:var(--ink2)}
+.bell:hover{background:var(--hover)}
+.bell svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bell .dot{position:absolute;top:-7px;left:21px;min-width:15px;height:15px;padding:0 4px;border-radius:9px;background:var(--late);color:#fff;font-size:10px;font-weight:600;line-height:15px;text-align:center;border:2px solid var(--surface);box-sizing:content-box}
+.npanel{position:absolute;right:0;top:46px;width:min(370px,calc(100vw - 24px));max-height:min(560px,75vh);overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgb(0 0 0/.14);z-index:20}
+.nh{position:sticky;top:0;background:var(--surface);display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.nh b{font-weight:600}.nh button{border:0;background:none;color:var(--acc);font-weight:500;font-size:12.5px;min-height:30px}
+.npush{margin:10px 12px 4px;padding:10px 12px;border-radius:10px;background:var(--accsoft);color:var(--ink2);font-size:12.5px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.npush.ok{background:var(--good-bg);color:var(--good-ink)}.npush.no{background:var(--soft)}
+.npush .btn{min-height:32px;padding:0 10px;font-size:12.5px}
+.nlist{list-style:none;margin:0;padding:4px 0}
+.nlist li{display:flex;gap:10px;padding:10px 14px;cursor:pointer;font-size:13px;position:relative}
+.nlist li:hover{background:var(--hover)}
+.nlist li.new{background:var(--soft)}.nlist li.new::after{content:"";position:absolute;right:14px;top:16px;width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.nlist .av{width:30px;height:30px}
+.nlist small{display:block;color:var(--mut);font-size:12px;margin-top:1px}
+.nempty{padding:22px 14px;color:var(--mut);font-size:13px;text-align:center}
 .me{position:relative}
 .me>button{border:0;background:none;padding:0;border-radius:50%}
 .me .av{width:34px;height:34px}
@@ -170,6 +188,7 @@ label input,label select,label textarea{color:var(--ink);font-weight:400}
   .tabs{display:flex}
   .top{padding:calc(env(safe-area-inset-top)) 14px 0;height:calc(56px + env(safe-area-inset-top))}
   .top .quick{display:none}
+  .npanel{position:fixed;top:calc(60px + env(safe-area-inset-top));left:12px;right:12px;width:auto}
   .search{width:auto;flex:1}.top .gap{display:none}
   .phead{padding:14px 14px 10px}.phead .ctl{margin-left:0;width:100%}.phead .ctl select{flex:1}.content{padding:0 14px 96px}.note{margin:0 14px 12px}
   .copy{display:none}
@@ -193,6 +212,8 @@ label input,label select,label textarea{color:var(--ink);font-weight:400}
     <header class="top">
       <label class="search" aria-label="Search orders"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search"></label>
       <div class="gap"></div>
+      <div class="bellw"><button class="bell" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="dot" id="bellCnt" hidden></span></button>
+        <div class="npanel" id="npanel" hidden></div></div>
       <button class="btn quick" id="newBtn">Quick Add</button>
       <div class="me"><button id="meBtn" aria-label="Account"><span class="av" id="meAv">·</span></button>
         <div class="menu" id="menu" hidden>
@@ -414,6 +435,7 @@ let sb=null,me=null,myId=null,canEdit=false,inApp=false,chan=null,selfChan=null;
 let orders=[],profiles=[],cfg=DEF,loaded=false;
 let page=ls.get('page')||'dashboard',mode=ls.get('view')==='list'?'list':'board',range=+(ls.get('range')||30),q='',fb=ls.get('brand')||'',fs='',openId=null,lbIdx=0,signup=false;
 const chains={};
+let pushOn=false,pendingOpen=null;
 
 /* ---------- helpers ---------- */
 const stages=()=>cfg.stages&&cfg.stages.length?cfg.stages:DEF.stages;
@@ -480,7 +502,7 @@ $('#aForm').addEventListener('submit',async e=>{
   }catch(x){const m=String(x.message||x);er.textContent=/Invalid login/i.test(m)?'Wrong username or password.':/already registered|already exists/i.test(m)?'That username is taken. Pick another, or sign in.':/invalid/i.test(m)&&/email/i.test(m)?"That username isn't allowed. Use letters and numbers only.":errText(x)}
   finally{$('#aGo').disabled=false}
 });
-document.addEventListener('click',e=>{if(e.target.closest('[data-signout]')){$('#menu').hidden=true;sb.auth.signOut()}});
+document.addEventListener('click',async e=>{if(e.target.closest('[data-signout]')){$('#menu').hidden=true;try{await pushEndpoint().then(ep=>ep&&sb.rpc('unregister_push',{p_endpoint:ep}))}catch{}sb.auth.signOut()}});
 $('#aCheck').addEventListener('click',()=>afterLogin({id:myId}));
 
 async function afterLogin(user){
@@ -504,7 +526,7 @@ async function loadOrders(){
     if(error){note("Can't reach the order database right now. Check your internet.",false,'Retry');return}
     all.push(...data);if(data.length<1000)break;
   }
-  orders=all;loaded=true;if(!$('#note').hidden&&/reach|offline/i.test($('#note').textContent))note('');render();
+  orders=all;loaded=true;setTimeout(openPending,0);if(!$('#note').hidden&&/reach|offline/i.test($('#note').textContent))note('');render();
 }
 async function loadSettings(){const {data}=await sb.from('settings').select('*').eq('id',1).maybeSingle();if(data)applyCfg(data)}
 function applyCfg(d){const st=Array.isArray(d.stages)?d.stages.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string'):[];cfg={stages:st.length>1?st:DEF.stages,brands:Array.isArray(d.brands)?d.brands.filter(x=>typeof x==='string'):DEF.brands}}
@@ -519,27 +541,29 @@ async function loadProfiles(){
 function perms(){['nTeam','nSet','mTeam','mSet','admSep'].forEach(id=>$('#'+id).hidden=!canEdit);$('#meAv').textContent=ini(me.name);$('#meName').textContent=me.name||'You';$('#meRole').textContent=ROLES[me.role]}
 async function enterApp(){
   inApp=true;canEdit=me.role==='admin';perms();showAuth('aLoad');inApp=true;
+  if(!ls.get('seen'))ls.set('seen',String(Date.now()));
+  const hm=location.hash.match(/^#order-(.+)$/);if(hm){pendingOpen=hm[1];history.replaceState(null,'','#'+page)}
   if(location.hash&&PAGES[location.hash.slice(1)])page=location.hash.slice(1);
   render();
   await Promise.all([loadSettings(),loadProfiles()]);await loadOrders();
-  $('#auth').hidden=true;$('#app').hidden=false;render();
+  $('#auth').hidden=true;$('#app').hidden=false;render();openPending();
   if(chan)sb.removeChannel(chan);
   chan=sb.channel('desk')
     .on('postgres_changes',{event:'*',schema:'public',table:'orders'},x=>{
       if(x.eventType==='DELETE'){const id=x.old&&x.old.id;orders=orders.filter(o=>o.id!==id)}
-      else{const r=x.new,i=orders.findIndex(o=>o.id===r.id);if(i<0)orders.push(r);else orders[i]=r}
+      else{const r=x.new,i=orders.findIndex(o=>o.id===r.id);if(i<0){orders.push(r);if(x.eventType==='INSERT'&&r.created_by&&r.created_by!==myId)toast(`New order ${r.order_no} added by ${realName(r.created_by)||'a teammate'}`)}else orders[i]=r}
       render();
     })
     .on('postgres_changes',{event:'*',schema:'public',table:'settings'},x=>{if(x.new)applyCfg(x.new);render()})
     .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>loadProfiles())
     .subscribe(st=>{if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')setTimeout(loadOrders,3000)});
-  installHint();
+  installHint();checkPush();
 }
 function teardown(){inApp=false;if(chan){sb.removeChannel(chan);chan=null}orders=[];profiles=[];closeDrawer();closeModal()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&inApp){loadOrders();loadProfiles()}});
 addEventListener('online',()=>{if(inApp)loadOrders()});
 addEventListener('offline',()=>{if(inApp)note("You're offline. Changes will fail until the internet is back.")});
-$('#note').addEventListener('click',e=>{if(e.target.closest('button')){if(/Retry/.test(e.target.textContent))loadOrders();else{ls.set('hint','1');note('')}}});
+$('#note').addEventListener('click',e=>{if(e.target.closest('button')){const t=e.target.textContent;if(/Retry/.test(t))loadOrders();else if(/Turn on/.test(t)){note('');enablePush()}else{ls.set(/Turn on|Not now/.test(t)?'pushAsk':'hint','1');ls.set('pushAsk','1');note('')}}});
 
 /* ---------- navigation ---------- */
 function go(p){page=PAGES[p]?p:'dashboard';ls.set('page',page);fs='';if(location.hash!=='#'+page)history.pushState(null,'','#'+page);closeDrawer();render();scrollTo(0,0)}
@@ -561,6 +585,7 @@ function render(){
   $('#vDash').hidden=!isDash;$('#vOrders').hidden=isDash;
   if(isDash)renderDash();else renderOrders();
   if(openId)refreshDrawer();
+  drawBell();
 }
 
 /* ---------- dashboard ---------- */
@@ -834,12 +859,75 @@ function drawTeam(){
 }
 function lightbox(k){const o=orders.find(x=>x.id===openId),ph=(o&&o.photos)||[];if(!ph.length)return;lbIdx=(k+ph.length)%ph.length;const u=url(ph[lbIdx].path);const im=$('#lbImg');im.dataset.p=ph[lbIdx].path;if(u)im.src=u;else im.removeAttribute('src');$('#lbCap').textContent=`${lbIdx+1} of ${ph.length} · ${ph[lbIdx].name||''}`;$('#lb').hidden=false}
 
+/* ---------- notifications ---------- */
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&!!C.VAPID_PUBLIC_KEY&&(location.protocol==='https:'||location.hostname==='localhost');
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function pushEndpoint(){if(!pushOK())return null;const reg=await navigator.serviceWorker.getRegistration();if(!reg)return null;const s=await reg.pushManager.getSubscription();return s&&s.endpoint}
+async function checkPush(){
+  try{
+    if(pushOK()&&Notification.permission==='granted'){const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s){const j=s.toJSON();const {error}=await sb.rpc('register_push',{p_endpoint:j.endpoint,p_sub:j});pushOn=!error}}
+  }catch{}
+  drawBell();
+  if(!pushOn&&pushOK()&&Notification.permission==='default'&&!ls.get('pushAsk')&&$('#note').hidden)note('Get a notification on this device whenever someone adds an order.',true,'Turn on');
+}
+async function enablePush(){
+  if(!pushOK()){toast(isIOS&&!standalone()?'On iPhone, add the app to your Home Screen first, then open it from there.':"This browser can't show notifications.");return}
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){toast('Notifications were not allowed. You can turn them on later in your phone settings.');drawBell();return}
+    const reg=await navigator.serviceWorker.ready;
+    let s=await reg.pushManager.getSubscription();
+    if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(C.VAPID_PUBLIC_KEY)});
+    const j=s.toJSON();const {error}=await sb.rpc('register_push',{p_endpoint:j.endpoint,p_sub:j});
+    if(error)throw error;
+    pushOn=true;ls.set('pushAsk','1');toast('Notifications are on for this device.');
+  }catch(e){toast("Couldn't turn on notifications. "+errText(e))}
+  drawBell();
+}
+async function disablePush(){
+  try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s){await sb.rpc('unregister_push',{p_endpoint:s.endpoint});await s.unsubscribe()}}catch{}
+  pushOn=false;toast('Notifications are off for this device.');drawBell();
+}
+const feedOrders=()=>orders.filter(o=>o.created_by&&o.created_by!==myId).sort((a,b)=>ms(b.created_at)-ms(a.created_at));
+function drawBell(){
+  if(!inApp)return;
+  const seen=+(ls.get('seen')||0),unread=feedOrders().filter(o=>ms(o.created_at)>seen).length;
+  const d=$('#bellCnt');d.hidden=!unread;d.textContent=unread>9?'9+':unread;
+  if(!$('#npanel').hidden)drawPanel(+($('#npanel').dataset.seen||seen));
+}
+function pushBox(){
+  if(pushOn)return `<div class="npush ok"><span>Notifications are on for this device.</span><button class="btn" data-push="off">Turn off</button></div>`;
+  if(!pushOK())return `<div class="npush no"><span>${isIOS&&!standalone()?'To get alerts on iPhone: tap Share, then “Add to Home Screen”. Open the app from there and turn on notifications here.':"This browser can't show notifications. Try Chrome, or the app installed on your phone."}</span></div>`;
+  if(Notification.permission==='denied')return `<div class="npush no"><span>Notifications are blocked for this app. Allow them in your phone or browser settings, then come back.</span></div>`;
+  return `<div class="npush"><span>Get notified on this device when someone adds an order.</span><button class="btn pri" data-push="on">Turn on</button></div>`;
+}
+function drawPanel(seen){
+  const list=feedOrders().slice(0,25);
+  $('#npanel').innerHTML=`<div class="nh"><b>Notifications</b>${list.length?'<button data-push="read">Mark all read</button>':''}</div>${pushBox()}${list.length?`<ul class="nlist">${list.map(o=>`<li class="${ms(o.created_at)>seen?'new':''}" data-nopen="${esc(o.id)}"><span class="av">${esc(ini(realName(o.created_by)))}</span><span><b>${esc(realName(o.created_by)||'Someone')}</b> added order <b>${esc(o.order_no)}</b><small>${esc([o.customer,o.brand].filter(Boolean).join(' · '))}${o.customer||o.brand?' · ':''}${esc(ago(o.created_at))}</small></span></li>`).join('')}</ul>`:'<div class="nempty">No new orders from your team yet.</div>'}`;
+}
+$('#bellBtn').addEventListener('click',e=>{
+  e.stopPropagation();const p=$('#npanel');$('#menu').hidden=true;
+  if(!p.hidden){p.hidden=true;return}
+  const seen=+(ls.get('seen')||0);p.dataset.seen=seen;drawPanel(seen);p.hidden=false;
+  ls.set('seen',String(Date.now()));$('#bellCnt').hidden=true;
+});
+$('#npanel').addEventListener('click',e=>{
+  e.stopPropagation();const b=e.target.closest('[data-push]');
+  if(b){const a=b.dataset.push;if(a==='on')enablePush();else if(a==='off')disablePush();else{$('#npanel').dataset.seen=Date.now();drawPanel(Date.now())}return}
+  const li=e.target.closest('[data-nopen]');if(li){$('#npanel').hidden=true;openDrawer(li.dataset.nopen)}
+});
+document.addEventListener('click',e=>{if(!$('#npanel').hidden&&!e.target.closest('.bellw'))$('#npanel').hidden=true});
+function openPending(){if(!pendingOpen||!loaded)return;const id=pendingOpen;if(orders.some(o=>o.id===id)){pendingOpen=null;openDrawer(id)}}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const m=e.data&&e.data.type==='open'&&String(e.data.url||'').match(/#order-(.+)$/);if(m){pendingOpen=m[1];openPending()}});
+
 /* ---------- install ---------- */
 let deferred=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('#mInstall').hidden=false});
 $('#mInstall').addEventListener('click',async()=>{$('#menu').hidden=true;if(deferred){deferred.prompt();deferred=null;$('#mInstall').hidden=true}});
 function installHint(){const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;if(standalone||ls.get('hint'))return;if(/iphone|ipad|ipod/i.test(navigator.userAgent))note('Install on your iPhone: tap the Share button, then “Add to Home Screen”.',true,'Got it')}
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- events ---------- */
 $('#q').addEventListener('input',e=>{q=e.target.value;if(q&&page==='dashboard')go('orders');else render();$('#q').focus()});
@@ -853,7 +941,7 @@ $('#newBtn').addEventListener('click',newOrder);$('#tabAdd').addEventListener('c
 $('#nSet').addEventListener('click',settings);$('#nTeam').addEventListener('click',teamDlg);
 $('#mSet').addEventListener('click',()=>{$('#menu').hidden=true;settings()});
 $('#mTeam').addEventListener('click',()=>{$('#menu').hidden=true;teamDlg()});
-$('#meBtn').addEventListener('click',e=>{e.stopPropagation();$('#menu').hidden=!$('#menu').hidden});
+$('#meBtn').addEventListener('click',e=>{e.stopPropagation();$('#npanel').hidden=true;$('#menu').hidden=!$('#menu').hidden});
 document.addEventListener('click',e=>{if(!$('#menu').hidden&&!e.target.closest('.me'))$('#menu').hidden=true});
 document.querySelector('.content').addEventListener('click',e=>{
   if(e.target.closest('[data-new]')){newOrder();return}
@@ -893,7 +981,7 @@ P.addEventListener('drop',e=>{const z=e.target.closest('[data-drop]');if(!z)retu
 $('#pickFiles').addEventListener('change',e=>{upload(e.target.files,'files');e.target.value=''});
 $('#modal').addEventListener('click',e=>{if(e.target.closest('[data-mclose]'))closeModal()});
 $('#lb').addEventListener('click',e=>{if(e.target.closest('.lp'))lightbox(lbIdx-1);else if(e.target.closest('.ln'))lightbox(lbIdx+1);else if(e.target.id!=='lbImg')$('#lb').hidden=true});
-document.addEventListener('keydown',e=>{if(!$('#lb').hidden){if(e.key==='Escape')$('#lb').hidden=true;if(e.key==='ArrowLeft')lightbox(lbIdx-1);if(e.key==='ArrowRight')lightbox(lbIdx+1);return}if(e.key==='Escape'){if(!$('#modal').hidden)closeModal();else if(openId)closeDrawer();else $('#menu').hidden=true}});
+document.addEventListener('keydown',e=>{if(!$('#lb').hidden){if(e.key==='Escape')$('#lb').hidden=true;if(e.key==='ArrowLeft')lightbox(lbIdx-1);if(e.key==='ArrowRight')lightbox(lbIdx+1);return}if(e.key==='Escape'){if(!$('#modal').hidden)closeModal();else if(openId)closeDrawer();else{$('#menu').hidden=true;$('#npanel').hidden=true}}});
 
 /* ---------- start ---------- */
 (async()=>{
