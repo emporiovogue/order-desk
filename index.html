@@ -453,6 +453,7 @@ const fmtD=d=>{const x=new Date(d+'T00:00');return isNaN(x)?d:x.toLocaleDateStri
 const ms=t=>typeof t==='number'?t:Date.parse(t||'');
 const ago=t=>{const m=ms(t);if(!m)return'';const s=(Date.now()-m)/1000;if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+' min ago';if(s<86400)return Math.floor(s/3600)+' h ago';if(s<604800)return Math.floor(s/86400)+' d ago';return new Date(m).toLocaleDateString(undefined,{day:'numeric',month:'short'})};
 const nm=id=>!id?'':id===myId?'You':((profiles.find(p=>p.id===id)||{}).name||'Teammate');
+const byName=o=>o.created_by?realName(o.created_by):(o.source==='shopify'||o.source==='import'?'Shopify':'Someone');
 const realName=id=>((profiles.find(p=>p.id===id)||{}).name||'')||nm(id);
 const ini=s=>(String(s||'').trim()[0]||'·').toUpperCase();
 const size=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
@@ -476,6 +477,9 @@ async function fetchUrls(){
   }
   document.querySelectorAll('img[data-p]').forEach(el=>{const u=urls.get(el.dataset.p);if(u&&el.getAttribute('src')!==u.url)el.src=u.url});
 }
+const sized=(u,w)=>/cdn\.shopify\.com/.test(u)?u+(u.includes('?')?'&':'?')+'width='+w:u;
+const pkey=x=>x.path||x.url;
+const pimg=(x,cls,alt,extra,w)=>x.url?`<img${cls?` class="${cls}"`:''} src="${esc(sized(x.url,w||480))}" alt="${esc(alt||'')}" loading="lazy"${extra||''}>`:img(x.thumb||x.path,cls,alt,extra);
 const img=(path,cls,alt,extra)=>{const u=url(path);return `<img${cls?` class="${cls}"`:''} data-p="${esc(path)}"${u?` src="${esc(u)}"`:''} alt="${esc(alt||'')}" loading="lazy"${extra||''}>`};
 
 /* ---------- auth screens ---------- */
@@ -551,7 +555,7 @@ async function enterApp(){
   chan=sb.channel('desk')
     .on('postgres_changes',{event:'*',schema:'public',table:'orders'},x=>{
       if(x.eventType==='DELETE'){const id=x.old&&x.old.id;orders=orders.filter(o=>o.id!==id)}
-      else{const r=x.new,i=orders.findIndex(o=>o.id===r.id);if(i<0){orders.push(r);if(x.eventType==='INSERT'&&r.created_by&&r.created_by!==myId)toast(`New order ${r.order_no} added by ${realName(r.created_by)||'a teammate'}`)}else orders[i]=r}
+      else{const r=x.new,i=orders.findIndex(o=>o.id===r.id);if(i<0){orders.push(r);if(x.eventType==='INSERT'&&r.created_by!==myId&&r.source!=='import')toast(r.source==='shopify'?`New Shopify order ${r.order_no} from ${r.customer||'a customer'}`:`New order ${r.order_no} added by ${realName(r.created_by)||'a teammate'}`)}else orders[i]=r}
       render();
     })
     .on('postgres_changes',{event:'*',schema:'public',table:'settings'},x=>{if(x.new)applyCfg(x.new);render()})
@@ -617,7 +621,7 @@ function renderDash(){
     <div class="card dcard"><h2>Orders by stage <small>all time</small></h2><div class="bars">${st.map(s=>bar(s.name,os.filter(o=>sOf(o).id===s.id).length,maxS,` data-stage="${esc(s.id)}"`)).join('')}</div></div>
     <div class="card dcard w2"><h2>Due soon and overdue <small>${dueSoon.length?plural(dueSoon.length,'order'):''}</small></h2>${dueSoon.length?`<div class="scroll"><table class="tbl stack"><thead><tr><th>Order</th><th>Customer</th><th>Stage</th><th>Assigned</th><th class="r">Due</th></tr></thead><tbody>${dueSoon.slice(0,8).map(o=>`<tr data-open="${esc(o.id)}"><td class="n">${esc(o.order_no)}</td><td class="hide-s">${esc(o.customer)}</td><td>${pill(o)}</td><td class="hide-s">${esc(nm(o.assignee))}</td><td class="r nowrap">${late(o)?`<span class="pill late">Late · ${esc(fmtD(o.due_date))}</span>`:esc(fmtD(o.due_date))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty1">Nothing due in the next 7 days.</div>'}</div>
     <div class="card dcard"><h2>Orders by brand</h2><div class="bars">${brands.length?brands.map(([b,n])=>bar(b,n,maxB,b==='No brand'?'':` data-brand="${esc(b)}"`)).join(''):'<div class="empty1">No orders yet.</div>'}</div></div>
-    <div class="card dcard w2"><h2>Recent activity</h2>${feed.length?`<ul class="feed">${feed.map(l=>`<li data-open="${esc(l.o.id)}"><span class="av">${esc(ini(realName(l.by)))}</span><span><b>${esc(nm(l.by)||'Someone')}</b> ${esc(String(l.m||'').replace(/^./,c=>c.toLowerCase()))} <span class="mut">· ${esc(l.o.order_no)}</span></span><time>${esc(ago(l.t))}</time></li>`).join('')}</ul>`:'<div class="empty1">No activity yet. Add an order to get started.</div>'}</div>
+    <div class="card dcard w2"><h2>Recent activity</h2>${feed.length?`<ul class="feed">${feed.map(l=>`<li data-open="${esc(l.o.id)}"><span class="av">${esc(ini(l.by?realName(l.by):byName(l.o)))}</span><span><b>${esc(l.by?nm(l.by):byName(l.o))}</b> ${esc(String(l.m||'').replace(/^./,c=>c.toLowerCase()))} <span class="mut">· ${esc(l.o.order_no)}</span></span><time>${esc(ago(l.t))}</time></li>`).join('')}</ul>`:'<div class="empty1">No activity yet. Add an order to get started.</div>'}</div>
     <div class="card dcard"><h2>Open orders per person</h2><div class="bars">${load.length?load.map(([m,n])=>bar(m.name||'Teammate',n,maxL)).join(''):'<div class="empty1">No open orders.</div>'}</div></div>
   </div>`;
   drawChart(os);
@@ -684,7 +688,7 @@ function card(o){
   const ph=(o.photos||[])[0],i=sIdx(o.stage),nx=stages()[i+1];
   const nf=(o.files||[]).length+(o.links||[]).length;
   const cnt=[(o.photos||[]).length?plural(o.photos.length,'photo'):'',nf?plural(nf,'file'):'',o.tracking?'Tracked':''].filter(Boolean).join(' · ');
-  return `<article class="oc" data-open="${esc(o.id)}" tabindex="0"><div class="ct"><div><div class="no">${esc(o.order_no||'No number')}</div><div class="cu">${esc(o.customer||'')}${o.qty?' · ×'+esc(o.qty):''}</div></div>${ph?img(ph.thumb||ph.path,'th'):''}</div><div class="cm">${o.brand?`<span class="tag">${esc(o.brand)}</span>`:''}${o.priority==='Rush'?'<span class="pill rush">Rush</span>':''}${o.due_date?(late(o)?`<span class="pill late">Late · ${esc(fmtD(o.due_date))}</span>`:`<span class="tag">Due ${esc(fmtD(o.due_date))}</span>`):''}</div><div class="cb"><span class="who">${esc([nm(o.assignee),cnt].filter(Boolean).join(' · '))}</span>${nx?`<button class="adv" data-adv="${esc(o.id)}" title="Move to ${esc(nx.name)}" aria-label="Move to ${esc(nx.name)}">→</button>`:''}</div></article>`;
+  return `<article class="oc" data-open="${esc(o.id)}" tabindex="0"><div class="ct"><div><div class="no">${esc(o.order_no||'No number')}</div><div class="cu">${esc(o.customer||'')}${o.qty?' · ×'+esc(o.qty):''}</div></div>${ph?pimg(ph,'th','','',160):''}</div><div class="cm">${o.brand?`<span class="tag">${esc(o.brand)}</span>`:''}${o.priority==='Rush'?'<span class="pill rush">Rush</span>':''}${o.due_date?(late(o)?`<span class="pill late">Late · ${esc(fmtD(o.due_date))}</span>`:`<span class="tag">Due ${esc(fmtD(o.due_date))}</span>`):''}</div><div class="cb"><span class="who">${esc([nm(o.assignee),cnt].filter(Boolean).join(' · '))}</span>${nx?`<button class="adv" data-adv="${esc(o.id)}" title="Move to ${esc(nx.name)}" aria-label="Move to ${esc(nx.name)}">→</button>`:''}</div></article>`;
 }
 
 /* ---------- saving ---------- */
@@ -752,12 +756,12 @@ function refreshDrawer(first){
   for(const f in sel){const el=p.querySelector(`[data-f="${f}"]`);if(first||document.activeElement!==el)el.innerHTML=sel[f]}
   p.querySelectorAll('[data-f]').forEach(el=>{if(first||document.activeElement!==el)el.value=o[el.dataset.f]??(el.dataset.f==='priority'?'Normal':'')});
   const ph=o.photos||[];$('#pCount').textContent=ph.length?plural(ph.length,'photo'):'';
-  $('#dPhotos').innerHTML=ph.map((x,k)=>`<div class="ph">${img(x.thumb||x.path,'',x.name||'Order photo',` data-lb="${k}"`)}<button class="rm" data-rmp="${esc(x.path)}" aria-label="Remove photo">✕</button></div>`).join('');
+  $('#dPhotos').innerHTML=ph.map((x,k)=>`<div class="ph">${pimg(x,'',x.name||'Order photo',` data-lb="${k}"`)}<button class="rm" data-rmp="${esc(pkey(x))}" aria-label="Remove photo">✕</button></div>`).join('');
   const fl=o.files||[],ln=o.links||[];$('#fCount').textContent=fl.length+ln.length?plural(fl.length+ln.length,'file'):'';
   $('#dFiles').innerHTML=fl.map(f=>{const isImg=/^image\//.test(f.type||'');const ext=(String(f.name||'').split('.').pop()||'file').slice(0,4).toUpperCase();return `<div class="fi"><span class="ico">${isImg?img(f.path):esc(ext)}</span><a href="#" data-dl="${esc(f.path)}" data-name="${esc(f.name||'design-file')}">${esc(f.name||'Design file')}<small>${esc([f.size?size(f.size):'',nm(f.by),ago(f.t)].filter(Boolean).join(' · '))}</small></a><button class="rm" data-rmf="${esc(f.path)}" aria-label="Remove file">✕</button></div>`}).join('')+ln.map((l,k)=>/^https:\/\//i.test(l.url||'')?`<div class="fi"><span class="ico">LINK</span><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label||l.url)}<small>${esc([nm(l.by),ago(l.t)].filter(Boolean).join(' · '))}</small></a><button class="rm" data-rml="${k}" aria-label="Remove link">✕</button></div>`:'').join('');
   const tn=String(o.tracking||'').trim();
   $('#dTrk').innerHTML=tn?`<a class="trkgo" href="${esc((CARRIERS[o.carrier]||T17)(encodeURIComponent(tn)))}" target="_blank" rel="noopener">Track ${esc(o.carrier||'parcel')} ${esc(tn)} ↗</a>`:'';
-  $('#dLog').innerHTML=(o.log||[]).slice(0,40).map(l=>`<li><time>${esc(ago(l.t))}</time><span><b>${esc(nm(l.by)||'Someone')}</b> ${esc(String(l.m||'').replace(/^./,c=>c.toLowerCase()))}</span></li>`).join('')||'<li><span class="mut">No activity yet.</span></li>';
+  $('#dLog').innerHTML=(o.log||[]).slice(0,40).map(l=>`<li><time>${esc(ago(l.t))}</time><span><b>${esc(l.by?nm(l.by):byName(o))}</b> ${esc(String(l.m||'').replace(/^./,c=>c.toLowerCase()))}</span></li>`).join('')||'<li><span class="mut">No activity yet.</span></li>';
   $('#dDel').hidden=!canEdit;
 }
 
@@ -857,7 +861,7 @@ function drawTeam(){
   const rows=[...profiles].sort((a,b)=>(a.role!=='pending')-(b.role!=='pending')||a.name.localeCompare(b.name));
   $('#tRows').innerHTML=rows.map(p=>`<div class="trow${p.role==='pending'?' wait':''}"><input data-tn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Name"><select data-tr="${esc(p.id)}"${p.id===myId?' disabled':''} aria-label="Access">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k===p.role?' selected':''}>${v}</option>`).join('')}</select>${p.role==='pending'?'<small>Wants to join. Choose Team member to let them in.</small>':''}</div>`).join('');
 }
-function lightbox(k){const o=orders.find(x=>x.id===openId),ph=(o&&o.photos)||[];if(!ph.length)return;lbIdx=(k+ph.length)%ph.length;const u=url(ph[lbIdx].path);const im=$('#lbImg');im.dataset.p=ph[lbIdx].path;if(u)im.src=u;else im.removeAttribute('src');$('#lbCap').textContent=`${lbIdx+1} of ${ph.length} · ${ph[lbIdx].name||''}`;$('#lb').hidden=false}
+function lightbox(k){const o=orders.find(x=>x.id===openId),ph=(o&&o.photos)||[];if(!ph.length)return;lbIdx=(k+ph.length)%ph.length;const x=ph[lbIdx],u=x.url?sized(x.url,1600):url(x.path);const im=$('#lbImg');if(x.url)delete im.dataset.p;else im.dataset.p=x.path;if(u)im.src=u;else im.removeAttribute('src');$('#lbCap').textContent=`${lbIdx+1} of ${ph.length} · ${ph[lbIdx].name||''}`;$('#lb').hidden=false}
 
 /* ---------- notifications ---------- */
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -890,7 +894,7 @@ async function disablePush(){
   try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s){await sb.rpc('unregister_push',{p_endpoint:s.endpoint});await s.unsubscribe()}}catch{}
   pushOn=false;toast('Notifications are off for this device.');drawBell();
 }
-const feedOrders=()=>orders.filter(o=>o.created_by&&o.created_by!==myId).sort((a,b)=>ms(b.created_at)-ms(a.created_at));
+const feedOrders=()=>orders.filter(o=>o.created_by!==myId).sort((a,b)=>ms(b.created_at)-ms(a.created_at));
 function drawBell(){
   if(!inApp)return;
   const seen=+(ls.get('seen')||0),unread=feedOrders().filter(o=>ms(o.created_at)>seen).length;
@@ -905,7 +909,7 @@ function pushBox(){
 }
 function drawPanel(seen){
   const list=feedOrders().slice(0,25);
-  $('#npanel').innerHTML=`<div class="nh"><b>Notifications</b>${list.length?'<button data-push="read">Mark all read</button>':''}</div>${pushBox()}${list.length?`<ul class="nlist">${list.map(o=>`<li class="${ms(o.created_at)>seen?'new':''}" data-nopen="${esc(o.id)}"><span class="av">${esc(ini(realName(o.created_by)))}</span><span><b>${esc(realName(o.created_by)||'Someone')}</b> added order <b>${esc(o.order_no)}</b><small>${esc([o.customer,o.brand].filter(Boolean).join(' · '))}${o.customer||o.brand?' · ':''}${esc(ago(o.created_at))}</small></span></li>`).join('')}</ul>`:'<div class="nempty">No new orders from your team yet.</div>'}`;
+  $('#npanel').innerHTML=`<div class="nh"><b>Notifications</b>${list.length?'<button data-push="read">Mark all read</button>':''}</div>${pushBox()}${list.length?`<ul class="nlist">${list.map(o=>`<li class="${ms(o.created_at)>seen?'new':''}" data-nopen="${esc(o.id)}"><span class="av">${esc(ini(byName(o)))}</span><span><b>${esc(byName(o))}</b> ${o.created_by?'added order':'sent order'} <b>${esc(o.order_no)}</b><small>${esc([o.customer,o.brand].filter(Boolean).join(' · '))}${o.customer||o.brand?' · ':''}${esc(ago(o.created_at))}</small></span></li>`).join('')}</ul>`:'<div class="nempty">No new orders from your team or Shopify yet.</div>'}`;
 }
 $('#bellBtn').addEventListener('click',e=>{
   e.stopPropagation();const p=$('#npanel');$('#menu').hidden=true;
@@ -965,8 +969,8 @@ P.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.stage){moveTo(openId,d.stage);return}
   if(d.pick){$(d.pick==='cam'?'#pickCam':d.pick==='photos'?'#pickPhotos':'#pickFiles').click();return}
-  if(d.rmp||d.rmf){const kind=d.rmp?'photos':'files',path=d.rmp||d.rmf;const it=((orders.find(o=>o.id===openId)||{})[kind]||[]).find(x=>x.path===path);
-    save(openId,cur=>({[kind]:(cur[kind]||[]).filter(x=>x.path!==path)}),kind==='photos'?'Removed a photo':'Removed '+((it&&it.name)||'a design file')).then(()=>{if(canEdit&&it)sb.storage.from(BUCKET).remove([it.path,it.thumb].filter(Boolean))});return}
+  if(d.rmp||d.rmf){const kind=d.rmp?'photos':'files',path=d.rmp||d.rmf;const it=((orders.find(o=>o.id===openId)||{})[kind]||[]).find(x=>pkey(x)===path);
+    save(openId,cur=>({[kind]:(cur[kind]||[]).filter(x=>pkey(x)!==path)}),kind==='photos'?'Removed a photo':'Removed '+((it&&it.name)||'a design file')).then(()=>{if(canEdit&&it&&it.path)sb.storage.from(BUCKET).remove([it.path,it.thumb].filter(Boolean))});return}
   if(d.rml!=null){const k=+d.rml;save(openId,cur=>({links:(cur.links||[]).filter((_,j)=>j!==k)}),'Removed a file link');return}
   if(b.id==='linkAdd'){const v=$('#linkIn').value.trim();if(!/^https:\/\/\S+$/i.test(v)){toast('Paste a full link starting with https://');return}let label=v;try{const u=new URL(v);label=u.hostname.replace(/^www\./,'')+(u.pathname.length>1?u.pathname.slice(0,40):'')}catch{}$('#linkIn').value='';save(openId,cur=>({links:[...(cur.links||[]),{url:v,label,by:myId,t:Date.now()}]}),'Added a file link');return}
   if(b.id==='delBtn'){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap again to delete for everyone';setTimeout(()=>{b.classList.remove('sure');b.textContent='Delete this order'},4000);return}
