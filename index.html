@@ -1742,23 +1742,32 @@ let lastPdf=null;
 function pdfDone(f){lastPdf=f;const el=$('#pvReady');if(!f){el.hidden=true;el.innerHTML='';return}
   const canShare=!!(navigator.canShare&&navigator.canShare({files:[f]}));
   el.innerHTML=`${canShare?'<button class="btn pri" id="pvShare">Share or print PDF</button>':''}<button class="btn${canShare?'':' pri'}" id="pvDl">Download PDF</button>`;el.hidden=false}
+const withTimeout=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))]);
 async function makePdf(){
   const b=$('#pvPdf');b.disabled=true;b.textContent='Making PDF…';pdfDone(null);
+  let holder=null,hid=[];
   try{
-    await Promise.all([loadJs('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js'),loadJs('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'),prepImgs(8000)]);
-    b.textContent='Making PDF… photos';const hid=await inlineImgs($('#pvPages'));
-    const pages=[...$('#pvPages').querySelectorAll('.page')],z=$('#pvPages').style.zoom;$('#pvPages').style.zoom=1;
-    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),scale=matchMedia('(pointer:fine)').matches?2:1.6;
-    try{for(let k=0;k<pages.length;k++){b.textContent=`Making PDF… ${k+1} of ${pages.length}`;
-      const c=await window.html2canvas(pages[k],{scale,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,imageTimeout:10000,windowWidth:900});
+    await withTimeout(Promise.all([loadJs('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js'),loadJs('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'),prepImgs(8000)]),30000,'load');
+    b.textContent='Making PDF… photos';hid=await withTimeout(inlineImgs($('#pvPages')),30000,'photos');
+    const pages=[...$('#pvPages').querySelectorAll('.page')];
+    // draw each page from a copy placed behind the print view, so the screen doesn't jump and nothing else in the app is copied
+    holder=document.createElement('div');holder.id='pdfHold';holder.style.cssText='position:fixed;left:0;top:0;width:794px;z-index:-1;pointer-events:none;background:#fff';document.body.appendChild(holder);
+    const skip=new Set(['app','drawer','tdrawer','modal','lb','auth','pv','toast','npanel']);
+    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),scale=isIOS?1.5:matchMedia('(pointer:fine)').matches?2:1.6;
+    for(let k=0;k<pages.length;k++){
+      b.textContent=pages.length>1?`Making PDF… ${k+1} of ${pages.length}`:'Making PDF…';
+      holder.innerHTML='';const cl=pages[k].cloneNode(true);cl.style.boxShadow='none';cl.style.margin='0';holder.appendChild(cl);
+      await Promise.all([...cl.querySelectorAll('img')].map(im=>im.decode?im.decode().catch(()=>{}):0));
+      const c=await withTimeout(window.html2canvas(cl,{scale,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,imageTimeout:8000,scrollX:0,scrollY:0,windowWidth:794,windowHeight:1123,
+        ignoreElements:el=>skip.has(el.id)||(el.tagName==='IMG'&&!cl.contains(el)&&!holder.contains(el))}),45000,'page');
       let w=210,hh=c.height*210/c.width;if(hh>297){w=210*297/hh;hh=297}
-      if(k)doc.addPage();doc.addImage(c.toDataURL('image/jpeg',.9),'JPEG',(210-w)/2,0,w,hh)}}
-    finally{$('#pvPages').style.zoom=z;hid.forEach(i=>i.style.visibility='')}
+      if(k)doc.addPage();doc.addImage(c.toDataURL('image/jpeg',.88),'JPEG',(210-w)/2,0,w,hh);c.width=c.height=0;
+    }
     const name=pdfName(),f=new File([doc.output('blob')],name,{type:'application/pdf'});pdfDone(f);
     if(matchMedia('(pointer:fine)').matches&&!isIOS){downloadPdf();toast('PDF saved to your Downloads.')}
     else toast('PDF ready. Tap Share or print PDF to send it on WhatsApp, save it to Files, or print it.');
-  }catch(e){console.error(e);toast("Couldn't make the PDF. Check the internet connection and try again.")}
-  finally{b.disabled=false;b.textContent='Save as PDF'}
+  }catch(e){console.error(e);toast(/page|photos/.test(e&&e.message)?'Making the PDF took too long. Try again, or print fewer orders at once.':"Couldn't make the PDF. Check the internet connection and try again.")}
+  finally{if(holder)holder.remove();hid.forEach(i=>i.style.visibility='');b.disabled=false;b.textContent='Save as PDF'}
 }
 function downloadPdf(){if(!lastPdf)return;const u=URL.createObjectURL(lastPdf),a=document.createElement('a');a.href=u;a.download=lastPdf.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 $('#pv').addEventListener('click',async e=>{
