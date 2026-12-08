@@ -102,6 +102,8 @@ New orders from emporiovogue.com arrive in Order Desk automatically (stage **New
 
 The connection is a Shopify webhook: Shopify admin → Settings → Notifications → Webhooks → **Order creation**, JSON, pointing at the `shopify-order` function address (with its private `key`). Order Desk only reads from Shopify; fulfil orders in Shopify as usual.
 
+**Order photos:** custom "Design Your Own" orders show the customer's front and back design previews. Stock jackets show up to 5 product photos (front, back, sleeves). The database keeps a copy of the store's product photos and refreshes it every 6 hours, so new products are picked up automatically.
+
 ## Good to know
 
 - **Free plan pause:** Supabase pauses free projects after about a week with **no use at all**. If your team uses the app daily, this won't happen. If it ever pauses, log in to supabase.com, open the project, and click **Resume project**. Your data is kept. To remove the pause completely, upgrade the project to the Pro plan.

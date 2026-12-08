@@ -225,4 +225,21 @@ end $$;
 grant select, insert on public.orders to service_role;
 -- push_config() also returns 'shopify_hook', and notify_new_order() skips rows with source = 'import'.
 
+-- ---------- 8. Copy of the store's product photos (for order photos) ----------
+-- Refreshed every 6 hours from emporiovogue.com/products.json by the database itself.
+grant update on public.orders to service_role;
+create table if not exists public.product_images (
+  product_id text primary key, title text not null default '', handle text not null default '',
+  images jsonb not null default '[]', variant_images jsonb not null default '{}', updated_at timestamptz not null default now()
+);
+alter table public.product_images enable row level security;
+revoke all on public.product_images from anon, authenticated;
+grant select, insert, update on public.product_images to service_role;
+create table if not exists public.app_state (key text primary key, value text);
+alter table public.app_state enable row level security;
+revoke all on public.app_state from anon, authenticated;
+-- functions load_product_images(text) and refresh_product_images(): see migration "order_desk_product_image_catalog"
+-- create extension if not exists pg_cron;
+-- select cron.schedule('order-desk-product-images', '17 */6 * * *', 'select public.refresh_product_images()');
+
 -- Done. Now go back to the setup guide (README) for the next step.
