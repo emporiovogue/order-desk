@@ -68,6 +68,7 @@ Order Desk is your team's order tracker. It holds order photos, design files, pr
 | Add orders | Quick Add, new orders |
 | Edit orders and move stages | Change details, upload photos and files, move stages, add tracking |
 | Delete orders | Delete an order and its files |
+| Assign tasks to others | Give tasks to anyone, start workflows, follow up, edit workflows |
 | See money | Dues & payments, Bills and Vendors pages (read only) |
 | Manage money | Add vendors and bills, record and undo payments |
 
@@ -119,11 +120,29 @@ The **Money** section (Dues & payments, Bills, Vendors) tracks what you owe your
 
 - **Add a vendor** once (name, what they supply, WhatsApp number, payment terms).
 - **Add a bill** when stock arrives: amount, bill and due date, the orders it's for, and a photo of the paper bill.
-- **Record payment** (cash, bank transfer, JazzCash, Easypaisa or cheque) with a receipt photo. It pays the oldest unpaid bills first, or the bill you choose. Anything extra is kept as an advance with that vendor.
+- **Record payment** (cash, bank transfer, JazzCash, Easypaisa or cheque) with a receipt photo. It pays the oldest unpaid bills first, or the bill you choose. Anything extra is kept as an advance with that vendor and pays their next bill automatically. Example: a Rs 20,000 bill paid with Rs 25,000 leaves Rs 5,000 advance.
+- **Edit or delete any bill**, even a paid one. If a bill goes below what's already paid, the extra money pays the vendor's other unpaid bills first, then becomes advance.
+- **Remove a vendor**: one with no bills is deleted; one with history is hidden from the list (history stays in the ledger and reports) and can be restored.
 - **Dues & payments** shows total due, overdue, due this week and paid this month. Overdue bills are counted on the sidebar.
 - Each vendor has a ledger with a running balance and a WhatsApp button. A payment entered by mistake can be undone there.
 
 Only admins and team members with the money switches can see or change any of this, and the database enforces it as well.
+
+## Tasks and follow-ups
+
+- **Assign task** (Tasks page, or inside an order): what needs doing, which order, who, when, Normal or Urgent, and a note. The person gets a phone notification.
+- Each task has its own message thread. Quick buttons send "Any update on this?" and similar; **Remind again if no reply** sends a second notification after 2 hours or the next morning if they haven't answered.
+- The person taps the circle (or To do / In progress / Done) and whoever gave the task is told.
+- **Workflows** hand out an order's jobs as steps (cutting → stitching → patches → quality check → packing). Only the first person is notified; each next person gets "Your turn" when the step before is ticked done. Edit the steps and usual people on the Workflows page. One workflow can start by itself for every new Shopify order.
+- Every order has a **Messages** box: write to one person or everyone working on it.
+- Everyone sees all tasks; only admins and people with "Assign tasks to others" can give tasks to others (anyone can add a task for themselves).
+
+## Printing
+
+- **Job card** (inside an order: Print job card): one A4 page with order date, ship-by date, shipped date, photos, customer and ship-to, every item detail, notes and sign-off boxes for each stage.
+- **Order sheets** (Orders: Print): job cards or a compact list, for the orders on screen, picked orders, or by order date, ship-by date or date shipped.
+- **Vendor bills** (Bills: Print bills): date-wise by bill date or due date, with day totals, payments and advance. **Vendor statement** (a vendor's page: Print statement) with opening and closing balance.
+- Every print view has **Print or save as PDF**.
 
 ## Good to know
 

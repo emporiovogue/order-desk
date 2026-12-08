@@ -1,7 +1,9 @@
-// Order Desk: sends a phone notification to every approved team member
-// (except the person who added it) when a new order is created.
-// Called by the database trigger `orders_notify_new`, which signs each call
-// with a shared secret kept in Supabase Vault.
+// Order Desk phone notifications.
+//  - New order: every approved team member except the person who added it
+//    (database trigger `orders_notify_new`).
+//  - Tasks and messages: one person (database trigger `notifications_push`,
+//    body {type:"note", record:{user_id, title, body, task_id, order_id}}).
+// Both triggers sign each call with a shared secret kept in Supabase Vault.
 // Deployed to Supabase as Edge Function "notify-new-order" (verify_jwt = false).
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
@@ -28,10 +30,42 @@ Deno.serve(async (req) => {
 
   let body: any = {};
   try { body = await req.json(); } catch { /* empty */ }
+  webpush.setVapidDetails("mailto:contact@emporiovogue.com", cfg.vapid_public, cfg.vapid_private);
+
+  const send = async (subs: any[], payload: string) => {
+    let sent = 0, removed = 0, failed = 0;
+    await Promise.all(subs.map(async (s: any) => {
+      try {
+        await webpush.sendNotification(s.sub, payload, { TTL: 86400, urgency: "high" });
+        sent++;
+      } catch (e: any) {
+        if (e?.statusCode === 404 || e?.statusCode === 410) {
+          await sb.from("push_subs").delete().eq("endpoint", s.endpoint);
+          removed++;
+        } else {
+          failed++;
+          console.error("push failed", e?.statusCode, e?.body ?? e?.message);
+        }
+      }
+    }));
+    return json({ sent, removed, failed, devices: subs.length });
+  };
+
+  if (body.type === "note") {
+    const n = body.record ?? {};
+    if (!n.user_id) return json({ error: "no user" }, 400);
+    const { data: subs } = await sb.from("push_subs").select("endpoint, sub").eq("user_id", n.user_id);
+    if (!subs?.length) return json({ sent: 0, devices: 0 });
+    return send(subs, JSON.stringify({
+      title: n.title || "Order Desk",
+      body: n.body || "",
+      url: n.task_id ? `./#task-${n.task_id}` : n.order_id ? `./#order-${n.order_id}` : "./",
+      tag: n.task_id ? `task-${n.task_id}` : `note-${n.id}`,
+    }));
+  }
+
   const r = body.record ?? {};
   if (!r.id) return json({ error: "no record" }, 400);
-
-  webpush.setVapidDetails("mailto:contact@emporiovogue.com", cfg.vapid_public, cfg.vapid_private);
 
   const [{ data: who }, { data: members }] = await Promise.all([
     r.created_by ? sb.from("profiles").select("name").eq("id", r.created_by).maybeSingle() : Promise.resolve({ data: null }),
@@ -42,27 +76,10 @@ Deno.serve(async (req) => {
 
   const { data: subs } = await sb.from("push_subs").select("endpoint, sub").in("user_id", ids);
   const detail = [r.customer, r.brand].filter(Boolean).join(" · ");
-  const payload = JSON.stringify({
+  return send(subs ?? [], JSON.stringify({
     title: `New ${r.source === "shopify" ? "Shopify " : ""}order ${r.order_no ?? ""}`.trim(),
     body: [detail, who?.name ? `Added by ${who.name}` : ""].filter(Boolean).join(" — ") || "Tap to open it.",
     url: `./#order-${r.id}`,
     tag: `order-${r.id}`,
-  });
-
-  let sent = 0, removed = 0, failed = 0;
-  await Promise.all((subs ?? []).map(async (s: any) => {
-    try {
-      await webpush.sendNotification(s.sub, payload, { TTL: 86400, urgency: "high" });
-      sent++;
-    } catch (e: any) {
-      if (e?.statusCode === 404 || e?.statusCode === 410) {
-        await sb.from("push_subs").delete().eq("endpoint", s.endpoint);
-        removed++;
-      } else {
-        failed++;
-        console.error("push failed", e?.statusCode, e?.body ?? e?.message);
-      }
-    }
   }));
-  return json({ sent, removed, failed, devices: subs?.length ?? 0 });
 });
