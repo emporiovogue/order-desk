@@ -544,7 +544,8 @@ label.ck input{width:18px;height:18px;min-height:0;padding:0;accent-color:var(--
 /* print view */
 .pv{position:fixed;inset:0;z-index:55;background:#e3e4e8;display:flex;flex-direction:column}
 .pbar{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
-.pbar h2{font-size:15px}.pbar .gap{flex:1}
+.pbar h2{font-size:15px}.pbar .gap{flex:1}.pvready{display:inline-flex;gap:8px;flex-wrap:wrap}
+@media(max-width:560px){.pbar .btn{min-height:36px;padding:0 10px}.pbar .mut{display:none}}
 .pdesk{flex:1;overflow:auto;padding:24px 8px 40px}
 .pages{display:flex;flex-direction:column;align-items:center;gap:20px}
 .page{width:794px;min-height:1123px;background:#fff;color:#111;box-shadow:0 4px 20px rgb(0 0 0/.12);padding:44px 48px;font:12px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;color-scheme:light;flex:none}
@@ -590,7 +591,7 @@ label.ck input{width:18px;height:18px;min-height:0;padding:0;accent-color:var(--
 </style>
 <input type="file" id="pickMsg" accept="image/*" hidden>
 <div class="ov tov" id="tdrawer" hidden><div class="scrim"></div><aside class="tpanel" role="dialog" aria-modal="true" aria-label="Task" id="tpanel"></aside></div>
-<div class="pv" id="pv" hidden><div class="pbar"><button class="btn" data-pvx>← Back</button><h2 id="pvT">Print</h2><span class="mut" id="pvI"></span><div class="gap"></div><button class="btn" id="pvEdit">Change options</button><button class="btn pri" id="pvGo">Print or save as PDF</button></div><div class="pdesk"><div class="pages" id="pvPages"></div></div></div>
+<div class="pv" id="pv" hidden><div class="pbar"><button class="btn" data-pvx>← Back</button><h2 id="pvT">Print</h2><span class="mut" id="pvI"></span><div class="gap"></div><button class="btn" id="pvEdit">Change options</button><button class="btn" id="pvGo">Print</button><button class="btn pri" id="pvPdf">Save as PDF</button><span class="pvready" id="pvReady" hidden></span></div><div class="pdesk"><div class="pages" id="pvPages"></div></div></div>
 <div class="toast" id="toast" hidden></div>
 
 <script src="config.js"></script>
@@ -1712,19 +1713,64 @@ function showPrint(kind){
   if(kind==='orders'){const L=pickOrders();if(!L.length){toast('No orders to print.');return}const card=PO.single||PO.lay==='card';html=card?L.map((o,i)=>jobCard(o,i+1,L.length)).join(''):orderSheet(L);info=plural(L.length,'order');$('#pvT').textContent=card?(L.length>1?'Job cards':'Job card'):'Order sheet'}
   else{html=PB.kind==='statement'?statement():billsSheet();$('#pvT').textContent=PB.kind==='statement'?'Vendor statement':'Vendor bills'}
   $('#pvPages').innerHTML=html;$('#pvPages').querySelectorAll('img').forEach(i=>i.loading='eager');const n=$('#pvPages').children.length;$('#pvI').textContent=[info,plural(n,'A4 page')].filter(Boolean).join(' · ');
-  $('#pvEdit').hidden=!!PO.single&&kind==='orders';$('#pv').hidden=false;document.body.classList.add('printing');fitPrint();
+  $('#pvEdit').hidden=!!PO.single&&kind==='orders';$('#pv').hidden=false;document.body.classList.add('printing');fitPrint();pdfDone(null);prepImgs(0);
 }
 function fitPrint(){const w=$('#pv .pdesk').clientWidth-16;$('#pvPages').style.zoom=Math.min(1,w/794)}
 addEventListener('resize',()=>{if(!$('#pv').hidden)fitPrint()});
-function closePrint(){$('#pv').hidden=true;document.body.classList.remove('printing')}
+function closePrint(){$('#pv').hidden=true;document.body.classList.remove('printing');pdfDone(null)}
+/* photos are fetched as soon as the print view opens, so Print can open straight from the tap */
+async function prepImgs(wait){
+  if(want.size)await fetchUrls();
+  const imgs=[...$('#pvPages').querySelectorAll('img')];imgs.forEach(i=>{if(i.dataset.p&&!i.getAttribute('src')){const u=urls.get(i.dataset.p);if(u)i.src=u.url}});
+  const live=imgs.filter(i=>i.getAttribute('src'));
+  if(wait)await Promise.race([Promise.all(live.map(i=>i.complete?0:new Promise(r=>{i.addEventListener('load',r,{once:true});i.addEventListener('error',r,{once:true})}))),new Promise(r=>setTimeout(r,wait))]);
+}
+/* copy each photo into the page so the PDF can include it; any photo that can't be fetched is left out instead of breaking the PDF */
+async function inlineImgs(root){const hid=[];
+  await Promise.all([...root.querySelectorAll('img')].map(async i=>{const s=i.getAttribute('src');if(!s||s.startsWith('data:'))return;
+    try{const r=await fetch(s,{mode:'cors',credentials:'omit'});if(!r.ok)throw 0;const bl=await r.blob();
+      const du=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(bl)});
+      await new Promise(res=>{i.addEventListener('load',res,{once:true});i.addEventListener('error',res,{once:true});i.src=du})}
+    catch{i.style.visibility='hidden';hid.push(i)}}));
+  return hid}
+const loadJs=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`)){res();return}const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Could not load '+src));document.head.appendChild(s)});
+function pdfName(){const t=$('#pvT').textContent,d=today();let n=t;
+  if(lastPrint==='orders'){const L=pickOrders();n=L.length===1?`${t} ${L[0].order_no||''}`:`${t} ${d}`}
+  else n=PB.kind==='statement'?`Statement ${vname(PB.v)} ${PB.from} to ${PB.to}`:`Vendor bills ${PB.from} to ${PB.to}`;
+  return n.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim()+'.pdf'}
+let lastPdf=null;
+function pdfDone(f){lastPdf=f;const el=$('#pvReady');if(!f){el.hidden=true;el.innerHTML='';return}
+  const canShare=!!(navigator.canShare&&navigator.canShare({files:[f]}));
+  el.innerHTML=`${canShare?'<button class="btn pri" id="pvShare">Share or print PDF</button>':''}<button class="btn${canShare?'':' pri'}" id="pvDl">Download PDF</button>`;el.hidden=false}
+async function makePdf(){
+  const b=$('#pvPdf');b.disabled=true;b.textContent='Making PDF…';pdfDone(null);
+  try{
+    await Promise.all([loadJs('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js'),loadJs('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'),prepImgs(8000)]);
+    b.textContent='Making PDF… photos';const hid=await inlineImgs($('#pvPages'));
+    const pages=[...$('#pvPages').querySelectorAll('.page')],z=$('#pvPages').style.zoom;$('#pvPages').style.zoom=1;
+    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),scale=matchMedia('(pointer:fine)').matches?2:1.6;
+    try{for(let k=0;k<pages.length;k++){b.textContent=`Making PDF… ${k+1} of ${pages.length}`;
+      const c=await window.html2canvas(pages[k],{scale,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,imageTimeout:10000,windowWidth:900});
+      let w=210,hh=c.height*210/c.width;if(hh>297){w=210*297/hh;hh=297}
+      if(k)doc.addPage();doc.addImage(c.toDataURL('image/jpeg',.9),'JPEG',(210-w)/2,0,w,hh)}}
+    finally{$('#pvPages').style.zoom=z;hid.forEach(i=>i.style.visibility='')}
+    const name=pdfName(),f=new File([doc.output('blob')],name,{type:'application/pdf'});pdfDone(f);
+    if(matchMedia('(pointer:fine)').matches&&!isIOS){downloadPdf();toast('PDF saved to your Downloads.')}
+    else toast('PDF ready. Tap Share or print PDF to send it on WhatsApp, save it to Files, or print it.');
+  }catch(e){console.error(e);toast("Couldn't make the PDF. Check the internet connection and try again.")}
+  finally{b.disabled=false;b.textContent='Save as PDF'}
+}
+function downloadPdf(){if(!lastPdf)return;const u=URL.createObjectURL(lastPdf),a=document.createElement('a');a.href=u;a.download=lastPdf.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 $('#pv').addEventListener('click',async e=>{
   if(e.target.closest('[data-pvx]')){closePrint();return}
   if(e.target.closest('#pvEdit')){closePrint();lastPrint==='orders'?printOrders():printBills();return}
-  if(e.target.closest('#pvGo')){const b=$('#pvGo');b.disabled=true;b.textContent='Loading photos…';
-    if(want.size)await fetchUrls();
-    const imgs=[...$('#pvPages').querySelectorAll('img')];imgs.forEach(i=>{if(i.dataset.p&&!i.getAttribute('src')){const u=urls.get(i.dataset.p);if(u)i.src=u.url}});
-    await Promise.race([Promise.all(imgs.map(i=>i.complete&&i.getAttribute('src')?0:new Promise(r=>{i.onload=i.onerror=r}))),new Promise(r=>setTimeout(r,6000))]);
-    b.disabled=false;b.textContent='Print or save as PDF';$('#pvPages').style.zoom=1;setTimeout(()=>{print();fitPrint()},60)}
+  if(e.target.closest('#pvPdf')){makePdf();return}
+  if(e.target.closest('#pvDl')){downloadPdf();return}
+  if(e.target.closest('#pvShare')){try{await navigator.share({files:[lastPdf],title:lastPdf.name})}catch(x){if(x&&x.name!=='AbortError')downloadPdf()}return}
+  if(e.target.closest('#pvGo')){
+    // An app added to an iPhone home screen can't open the print window, so make a PDF to print from the share menu instead
+    if(isIOS&&standalone()){toast('Making a PDF. Then tap Share or print PDF and choose Print.');makePdf();return}
+    $('#pvPages').style.zoom=1;try{print()}catch{}setTimeout(fitPrint,300)}
 });
 addEventListener('afterprint',()=>{if(!$('#pv').hidden)fitPrint()});
 

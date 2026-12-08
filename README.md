@@ -143,7 +143,7 @@ Only admins and team members with the money switches can see or change any of th
 - **Job card** (inside an order: Print job card): one A4 page with order date, ship-by date, shipped date, photos, customer and ship-to, every item detail, notes and sign-off boxes for each stage.
 - **Order sheets** (Orders: Print): job cards or a compact list, for the orders on screen, picked orders, or by order date, ship-by date or date shipped.
 - **Vendor bills** (Bills: Print bills): date-wise by bill date or due date, with day totals, payments and advance. **Vendor statement** (a vendor's page: Print statement) with opening and closing balance.
-- Every print view has **Print or save as PDF**.
+- Every print view has **Print** and **Save as PDF**. Save as PDF makes a real PDF file: on a computer it downloads; on a phone tap **Share or print PDF** to send it on WhatsApp, save it to Files, or print it. (On an iPhone with the app on the home screen, use Save as PDF and choose Print from the share menu.)
 
 ## Good to know
 
