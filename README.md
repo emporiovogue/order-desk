@@ -1,0 +1,95 @@
+# Order Desk: setup guide
+
+Order Desk is your team's order tracker. It holds order photos, design files, production stages and shipping tracking. Your team installs it on their phones like an app. Everyone logs in with a username and password, and every change shows on every phone within a second.
+
+**What you need:** about 30 to 45 minutes on a computer, a free **Supabase** account (the database) and a free **GitHub** account (which puts the app online).
+
+> **Already done for you:** the database is set up in your Supabase project (`evjigbzcwytqssrtdfup`), and `config.js` already has its URL and key filled in.
+> **What's left:** Part 1 **step 5 only** (turn off "Confirm email"), then Parts 3, 4 and 5.
+
+---
+
+## Part 1: Create the database (Supabase)
+
+1. Go to **supabase.com** and click **Start your project**. Sign up with your email or GitHub.
+2. Click **New project**.
+   - Name: `order-desk`
+   - Database password: click **Generate a password** and save it somewhere safe.
+   - Region: pick the one closest to your team (for Pakistan, choose a Middle East or Asia region such as Mumbai or Singapore).
+   - Click **Create new project** and wait about 2 minutes.
+3. In the left menu, open **SQL Editor**, then click **New query**.
+4. Open the file `supabase-setup.sql` from this folder in Notepad, copy **everything**, paste it into the editor, and click **Run**. It should say *Success. No rows returned*.
+5. In the left menu, open **Authentication**, then **Sign In / Providers** (on some screens it's called Providers or Settings), then **Email**:
+   - Turn **OFF** "Confirm email". Your team logs in with usernames, so no confirmation emails can be sent.
+   - Leave "Enable Email provider" **ON**, then click **Save**.
+6. Get your two connection values. Click **Connect** at the top of the project, or go to **Project Settings → API Keys / Data API**, and copy:
+   - the **Project URL**, which looks like `https://abcdefghijkl.supabase.co`
+   - the **Publishable key**, which starts with `sb_publishable_`. If you only see an "anon public" key, use that one.
+
+## Part 2: Connect the app to the database
+
+1. Open `config.js` from this folder in Notepad.
+2. Replace `https://YOUR-PROJECT.supabase.co` with your Project URL.
+3. Replace `YOUR-PUBLISHABLE-KEY` with your Publishable key.
+4. Save the file. Keep the quote marks `"` around both values.
+
+> Is it safe to put these on GitHub? Yes. The publishable key is designed to be public. The database lets nobody in unless they are logged in **and** you have approved them. Never paste the **secret** or **service_role** key anywhere.
+
+## Part 3: Put the app online (GitHub)
+
+1. Go to **github.com** and sign up (free).
+2. Click the **+** at the top right, then **New repository**.
+   - Repository name: `order-desk`
+   - Choose **Public**. Free GitHub Pages needs it, and your order data is **not** in here. It stays in Supabase behind the login.
+   - Click **Create repository**.
+3. On the next page, click the link **uploading an existing file**.
+4. Drag **all the files and the `icons` folder** from this folder into the upload box: `index.html`, `config.js`, `manifest.webmanifest`, `sw.js`, `icons`, `supabase-setup.sql`, `README.md`. Then click **Commit changes**.
+5. Go to the repository's **Settings → Pages**.
+   - Under *Build and deployment*, set Source to **Deploy from a branch**, Branch to **main**, folder **/ (root)**, then click **Save**.
+6. Wait 1 to 2 minutes and refresh the page. Your app link appears at the top, for example:
+   **`https://YOUR-GITHUB-NAME.github.io/order-desk/`**
+
+## Part 4: First login (you become admin)
+
+1. Open your app link.
+2. Tap **Create account**, then enter your name, a username (for example `shan`) and a password.
+3. **The first account ever created becomes the Admin automatically**, so do this before you send the link to anyone.
+
+## Part 5: Add your team
+
+1. Send your team the app link on WhatsApp.
+2. Each person opens it, taps **Create account**, and picks a username and password.
+3. They see "waiting for approval". On your phone, open **Menu → Team and approvals**. People waiting appear at the top, highlighted. Change them to **Team member**.
+4. Their screen opens by itself.
+
+To take away someone's access, set them back to **Waiting (no access)**.
+
+## Install on phones
+
+- **Android (Chrome):** open the link, then tap **Menu → Install app on this phone**, or use the browser's ⋮ menu → **Install app / Add to Home screen**.
+- **iPhone (Safari):** open the link, tap the **Share** button, then **Add to Home Screen**.
+
+The app gets its own icon and opens full screen like a normal app.
+
+---
+
+## How the team uses it
+
+- **+ New order:** order number, customer, brand, channel, product and specs, quantity, due date, priority, and who it's assigned to.
+- Tap an order to:
+  - add photos with **Take photo** (uses the camera) or **Choose photos**
+  - upload **design files** of any type up to 50 MB (AI, PSD, PDF, CDR, DST and so on), or paste a Google Drive link
+  - move it to the next stage, add the carrier and tracking number, and write notes
+- The **→** button on a card moves an order to its next stage in one tap.
+- **Mine** shows the orders assigned to you. **Overdue** shows late orders.
+- Every change is recorded in the order's **Activity**, with who did it and when.
+
+**What only the Admin can do:** delete orders, change stages and brands (**Menu → Stages and brands**), and approve team members.
+
+## Good to know
+
+- **Free plan pause:** Supabase pauses free projects after about a week with **no use at all**. If your team uses the app daily, this won't happen. If it ever pauses, log in to supabase.com, open the project, and click **Resume project**. Your data is kept. To remove the pause completely, upgrade the project to the Pro plan.
+- **Storage:** the free plan has limited file storage. Photos are shrunk automatically to save space. Check usage in Supabase under **Project Settings → Usage**, and upgrade when needed.
+- **Backups:** the free plan has no automatic backups. To keep a copy, export the orders table from Supabase: open **Table Editor → orders**, then **Export → CSV**.
+- **Making changes later:** edit a file on GitHub (open it, click the ✏️ pencil, then **Commit changes**). Phones get the update the next time the app is opened.
+- **Logins** look like usernames, but behind the scenes `ali` becomes `ali@squarfit.com`. No email is ever sent. To change that domain, edit `USERNAME_DOMAIN` in `config.js` **before** your team signs up.

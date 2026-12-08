@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#15171c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Order Desk">
+<title>Order Desk</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1013);--ink:light-dark(#16181d,#ecebe7);--mut:light-dark(#5d6068,#9c9ea5);--line:light-dark(#e2e1dc,#2b2d33);--col:light-dark(#f1f0ec,#17191d);--card:light-dark(#ffffff,#212329);--field:light-dark(#ffffff,#16181c);--band:#15171c;--acc:#d93a1b;--late:light-dark(#b3261e,#ff8a75);--blue:light-dark(#2449d8,#93a8ff);--sh:0 1px 2px rgb(0 0 0/.08),0 2px 8px rgb(0 0 0/.06)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Archivo,"Public Sans",sans-serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;white-space:nowrap}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn[disabled]{opacity:.5;cursor:default}
+input,select,textarea{min-height:44px;width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-size:16px}
+textarea{resize:vertical;min-height:72px}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
+.sample{font-size:14px;color:var(--mut)}
+.err{color:var(--late);font-size:14px;margin-top:10px;font-weight:500;min-height:1px}
+.hint{font-size:13px;color:var(--mut);margin:4px 0 12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+
+/* ---------- sign in ---------- */
+.auth{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px;background:var(--band)}
+.abox{width:min(420px,100%);background:var(--bg);border-radius:18px;padding:28px 24px;box-shadow:0 20px 60px rgb(0 0 0/.4)}
+.abox h1{font-size:34px;font-weight:800}
+.abox p{color:var(--mut);margin:6px 0 20px}
+.abox form{display:flex;flex-direction:column;gap:12px}
+.abox .btn.acc{margin-top:6px}
+.linkb{background:none;border:0;color:var(--blue);font-weight:600;min-height:44px;margin-top:8px;padding:0}
+label,.lab{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--mut)}
+label input,label select,label textarea{color:var(--ink);font-weight:400}
+
+/* ---------- top bar ---------- */
+.top{background:var(--band);color:#f3f2ee;padding:calc(16px + env(safe-area-inset-top)) max(4vw,16px) 0;position:sticky;top:0;z-index:5}
+.row1{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(24px,3.4vw,34px);font-weight:800}
+.sub{margin:2px 0 0;color:#b9bac0;font-size:14px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools input,.tools select{background:#23262d;border-color:#353840;color:#f3f2ee;width:auto}
+.tools input{width:min(280px,100%)}
+.tools input::placeholder{color:#9a9ca4}
+.seg{display:flex;border:1px solid #353840;border-radius:10px;overflow:hidden}
+.seg button{min-height:42px;padding:0 14px;border:0;background:transparent;color:#c9cad0;font-weight:600}
+.seg button.on{background:#f3f2ee;color:#15171c}
+.menu{position:relative}
+.menu summary{list-style:none;min-height:44px;padding:0 14px;border:1px solid #353840;border-radius:10px;display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
+.menu summary::-webkit-details-marker{display:none}
+.menu .dot{background:var(--acc);color:#fff;border-radius:999px;font-size:12px;padding:0 7px;line-height:20px}
+.menu>div{position:absolute;right:0;top:50px;min-width:220px;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 12px 40px rgb(0 0 0/.3);padding:6px;display:flex;flex-direction:column;z-index:9}
+.menu>div button{min-height:44px;text-align:left;padding:0 12px;border:0;background:none;border-radius:8px;font-weight:500}
+.menu>div button:hover{background:var(--col)}
+.menu .who{padding:8px 12px;font-size:13px;color:var(--mut);border-bottom:1px solid var(--line);margin-bottom:4px}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:14px 0 14px;scrollbar-width:thin}
+.chip{flex:none;display:flex;align-items:baseline;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #353840;background:transparent;color:#d6d7dc;font-size:14px;white-space:nowrap}
+.chip b{font:700 18px Archivo,sans-serif;color:#fff}
+.chip.on{background:#f3f2ee;color:#15171c;border-color:#f3f2ee}.chip.on b{color:#15171c}
+.chip.warn{border-color:var(--acc)}.chip.warn b{color:#ff8a70}.chip.warn.on b{color:var(--acc)}
+@media(max-width:600px){.top{position:static}.tools input{flex:1 1 100%;width:100%}}
+.note{margin:12px max(4vw,16px) 0;padding:12px 16px;border-radius:10px;background:light-dark(#fff1ec,#2a1712);color:var(--late);font-weight:500;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.note.info{background:var(--col);color:var(--ink)}
+.note button{background:none;border:0;font-weight:700;min-height:36px}
+.empty{margin:40px auto;max-width:520px;text-align:center;padding:0 16px}
+.empty h2{font-size:28px;margin-bottom:8px}.empty p{color:var(--mut);margin:0 0 20px}
+
+/* ---------- board ---------- */
+.board{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:18px max(4vw,16px) 40px;align-items:flex-start}
+.colm{flex:0 0 290px;scroll-snap-align:start;background:var(--col);border-radius:14px;padding:12px 10px 10px}
+.colm h2{font-size:15px;font-weight:700;display:flex;justify-content:space-between;padding:2px 6px 12px;border-bottom:2px solid var(--ink);margin-bottom:12px}
+.colm h2 span{color:var(--mut);font-weight:600}
+.colm .none{color:var(--mut);font-size:14px;padding:6px 6px 10px}
+.card{position:relative;background:var(--card);border-radius:12px;box-shadow:var(--sh);padding:22px 14px 12px;margin-bottom:10px;cursor:pointer;border:1px solid transparent;transition:transform .15s,border-color .15s}
+.card::before{content:"";position:absolute;top:8px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--col);box-shadow:inset 0 1px 2px rgb(0 0 0/.3)}
+.card:hover{border-color:var(--line);transform:translateY(-1px)}
+.ct{display:flex;gap:10px;justify-content:space-between}
+.no{font:700 18px/1.15 Archivo,sans-serif;overflow-wrap:anywhere}
+.cu{color:var(--mut);font-size:14px;margin-top:2px}
+.th{width:56px;height:56px;border-radius:8px;object-fit:cover;flex:none;background:var(--col)}
+.cm{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag{font-size:13px;padding:2px 8px;border-radius:6px;background:var(--col);white-space:nowrap}
+.tag.rush{background:var(--acc);color:#fff;font-weight:600}
+.due{font-size:13px;padding:2px 8px;border-radius:6px;border:1px solid var(--line);white-space:nowrap}
+.due.late{border-color:var(--late);color:var(--late);font-weight:600}
+.cb{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--mut)}
+.cb .who{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adv{flex:none;width:44px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700}
+.adv:hover{background:var(--ink);color:var(--bg)}
+@media(max-width:600px){.colm{flex-basis:84vw}}
+.listw{padding:18px max(4vw,16px) 40px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;padding:8px 10px;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--col)}
+td.n{font-weight:700;font-family:Archivo,sans-serif}
+td .late{color:var(--late);font-weight:600}
+.nowrap{white-space:nowrap}
+
+/* ---------- order drawer ---------- */
+.ov{position:fixed;inset:0;z-index:20;display:flex;justify-content:flex-end}
+.scrim{position:absolute;inset:0;background:rgb(10 11 13/.5)}
+.panel{position:relative;width:min(680px,100vw);height:100%;overflow-y:auto;background:var(--bg);box-shadow:-8px 0 30px rgb(0 0 0/.25);padding:0 24px calc(40px + env(safe-area-inset-bottom));animation:slide .2s ease-out}
+@keyframes slide{from{transform:translateX(30px);opacity:.4}}
+.dh{position:sticky;top:0;background:var(--bg);z-index:2;padding:calc(18px + env(safe-area-inset-top)) 0 12px;display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line)}
+.dh .t{flex:1}
+.dh h2{font-size:clamp(24px,3vw,32px);font-weight:800;overflow-wrap:anywhere}
+.dh p{margin:4px 0 0;color:var(--mut);font-size:14px}
+.x{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:18px;flex:none}
+.sec{margin-top:26px}
+.sec h3{font-size:17px;font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sec h3 small{font:500 13px "Public Sans",sans-serif;color:var(--mut)}
+.step{display:flex;overflow-x:auto;padding:16px 0 6px}
+.st{flex:1 0 86px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0 2px;font-size:12px;color:var(--mut);text-align:center;position:relative;min-height:44px}
+.st::before{content:"";position:absolute;top:8px;left:-50%;width:100%;height:2px;background:var(--line);z-index:0}
+.st:first-child::before{display:none}
+.st i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);background:var(--bg);position:relative;z-index:1}
+.st.done i{background:var(--ink);border-color:var(--ink)}.st.done::before,.st.cur::before{background:var(--ink)}
+.st.cur i{background:var(--acc);border-color:var(--acc);box-shadow:0 0 0 4px light-dark(#fbd9cf,#4a1f14)}
+.st.cur{color:var(--ink);font-weight:700}
+.nextrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.nextrow .btn.acc{flex:1 1 240px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.g2 .wide{grid-column:1/-1}
+@media(max-width:560px){.g2{grid-template-columns:minmax(0,1fr)}.panel{padding:0 16px calc(40px + env(safe-area-inset-bottom))}}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.ph{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--col)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.rm{position:absolute;top:6px;right:6px;width:32px;height:32px;border-radius:8px;border:0;background:rgb(0 0 0/.6);color:#fff;font-size:14px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--mut);font-size:14px;margin-top:10px}
+.drop.over{border-color:var(--acc);background:light-dark(#fff5f1,#24130e)}
+.drop .btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:6px}
+.prog{color:var(--blue);font-weight:600;font-size:14px}
+.files{display:flex;flex-direction:column;gap:8px}
+.fi{display:flex;align-items:center;gap:12px;padding:8px;border:1px solid var(--line);border-radius:10px}
+.fi .ico{width:48px;height:48px;border-radius:8px;flex:none;display:grid;place-items:center;background:var(--col);font:700 12px Archivo,sans-serif;overflow:hidden}
+.fi .ico img{width:100%;height:100%;object-fit:cover}
+.fi a{flex:1;color:var(--ink);font-weight:600;overflow-wrap:anywhere;text-decoration:none}
+.fi a:hover{text-decoration:underline}
+.fi small{display:block;color:var(--mut);font-weight:400}
+.fi .rm{position:static;background:var(--col);color:var(--ink)}
+.linkrow{display:flex;gap:8px;margin-top:10px}
+.trk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px 14px}
+@media(max-width:560px){.trk{grid-template-columns:minmax(0,1fr)}}
+.trkgo{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;color:var(--blue);font-weight:600}
+.log{list-style:none;margin:0;padding:0;font-size:14px}
+.log li{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.log time{color:var(--mut);white-space:nowrap;flex:none;width:92px}
+.danger{margin-top:34px;padding-top:18px;border-top:1px solid var(--line)}
+.danger .btn{color:var(--late);border-color:var(--late);background:transparent}
+.danger .btn.sure{background:var(--late);color:#fff}
+
+/* ---------- dialogs ---------- */
+.mo{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px}
+.box{position:relative;width:min(600px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--bg);border-radius:16px;padding:24px;box-shadow:0 20px 60px rgb(0 0 0/.35)}
+.box h2{font-size:26px;font-weight:800;margin-bottom:14px}
+.box h3{font-size:17px;margin:18px 0 6px}
+.acts{display:flex;justify-content:flex-end;gap:10px;margin-top:22px;flex-wrap:wrap}
+.srow{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.srow input{flex:1}
+.srow>button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);flex:none}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,170px);gap:8px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.trow.wait{background:light-dark(#fff5f1,#24130e);margin:0 -10px;padding:10px;border-radius:10px}
+.trow small{grid-column:1/-1;color:var(--mut);font-size:13px}
+.copyrow{display:flex;gap:8px}
+.lb{position:fixed;inset:0;z-index:40;background:rgb(8 9 11/.94);display:grid;place-items:center}
+.lb img{max-width:94vw;max-height:84vh;object-fit:contain;border-radius:8px}
+.lb button{position:absolute;width:48px;height:48px;border-radius:50%;border:0;background:rgb(255 255 255/.14);color:#fff;font-size:20px}
+.lb .lx{top:calc(16px + env(safe-area-inset-top));right:16px}.lb .lp{left:12px;top:50%}.lb .ln{right:12px;top:50%}
+.lb p{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#ddd;font-size:14px;margin:0}
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:500;max-width:min(520px,92vw);box-shadow:var(--sh)}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<!-- ============ SIGN IN / WAITING / NOT SET UP ============ -->
+<div class="auth" id="auth">
+  <div class="abox" id="aLogin" hidden>
+    <h1>Order Desk</h1>
+    <p id="aSub">Sign in to see your team's orders.</p>
+    <form id="aForm" novalidate>
+      <label id="aNameL" hidden>Your name<input name="name" autocomplete="name" placeholder="e.g. Ali Raza"></label>
+      <label>Username<input name="user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="e.g. ali"></label>
+      <label>Password<input name="pass" type="password" autocomplete="current-password" placeholder="At least 6 characters"></label>
+      <div class="err" id="aErr"></div>
+      <button class="btn acc" id="aGo">Sign in</button>
+    </form>
+    <button class="linkb" id="aSwap">New to the team? Create an account</button>
+  </div>
+  <div class="abox" id="aWait" hidden>
+    <h1>Almost there</h1>
+    <p id="aWaitTxt">Your account is waiting for approval. Ask your admin to approve you in Team. This page opens by itself once you're approved.</p>
+    <div class="acts" style="justify-content:flex-start"><button class="btn acc" id="aCheck">Check again</button><button class="btn" data-signout>Sign out</button></div>
+  </div>
+  <div class="abox" id="aSetup" hidden>
+    <h1>Not connected yet</h1>
+    <p>This app isn't connected to a database. Open <b>config.js</b> on GitHub and paste your Supabase Project URL and publishable key, as the setup guide shows.</p>
+  </div>
+  <div class="abox" id="aLoad"><h1>Order Desk</h1><p>Loading…</p></div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" hidden>
+<header class="top">
+  <div class="row1">
+    <div><h1>Order Desk</h1><p class="sub" id="sub">Loading orders…</p></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search order #, customer, tracking" aria-label="Search orders">
+      <select id="fb" aria-label="Filter by brand"><option value="">All brands</option></select>
+      <div class="seg" role="group" aria-label="View"><button data-v="board">Board</button><button data-v="list">List</button></div>
+      <button class="btn acc" id="newBtn">+ New order</button>
+      <details class="menu" id="menu"><summary>Menu <span class="dot" id="waitDot" hidden></span></summary><div>
+        <div class="who" id="whoAmI"></div>
+        <button id="mTeam" hidden>Team and approvals</button>
+        <button id="mSet" hidden>Stages and brands</button>
+        <button id="mInstall" hidden>Install app on this phone</button>
+        <button data-signout>Sign out</button>
+      </div></details>
+    </div>
+  </div>
+  <nav class="strip" id="strip" aria-label="Stages"></nav>
+</header>
+<div class="note" id="note" hidden></div>
+<main>
+  <section class="board" id="board" aria-label="Order board"></section>
+  <section class="listw" id="list" hidden></section>
+  <div class="empty" id="empty" hidden>
+    <h2>No orders yet</h2>
+    <p>Add your first order with its photos and design files. Everyone on your team sees it straight away and can move it through production.</p>
+    <button class="btn acc" id="newBtn2">+ Add the first order</button>
+  </div>
+</main>
+</div>
+
+<div class="ov" id="drawer" hidden><div class="scrim" data-close></div><aside class="panel" role="dialog" aria-modal="true" aria-label="Order details" id="panel"></aside></div>
+<div class="mo" id="modal" hidden><div class="scrim" data-mclose></div><div class="box" role="dialog" aria-modal="true" id="mbox"></div></div>
+<div class="lb" id="lb" hidden><img id="lbImg" alt=""><button class="lx" aria-label="Close">✕</button><button class="lp" aria-label="Previous photo">‹</button><button class="ln" aria-label="Next photo">›</button><p id="lbCap"></p></div>
+<input type="file" id="pickPhotos" accept="image/*" multiple hidden>
+<input type="file" id="pickCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="pickFiles" multiple hidden>
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const C=window.ORDER_DESK_CONFIG||{};
+const BUCKET='order-files',MAXB=50*1048576;
+const DEF={stages:[{id:'new',name:'New order'},{id:'design',name:'Design & approval'},{id:'material',name:'Materials'},{id:'cutting',name:'Cutting'},{id:'stitching',name:'Stitching'},{id:'emb',name:'Embroidery / print'},{id:'qc',name:'Quality check'},{id:'packed',name:'Packed'},{id:'shipped',name:'Shipped'},{id:'delivered',name:'Delivered'}],brands:['Emporio Vogue','Lupine','Bolt Padel','Repster','Syndicate','Squarfit']};
+const CHANNELS=['Shopify','Etsy','Amazon','Walmart','TikTok Shop','WhatsApp / direct','Wholesale','Other'];
+const T17=n=>'https://t.17track.net/en#nums='+n;
+const CARRIERS={'DHL':n=>'https://www.dhl.com/global-en/home/tracking/tracking-express.html?submit=1&tracking-id='+n,'FedEx':n=>'https://www.fedex.com/fedextrack/?trknbr='+n,'UPS':n=>'https://www.ups.com/track?tracknum='+n,'USPS':n=>'https://tools.usps.com/go/TrackConfirmAction?tLabels='+n,'Royal Mail':n=>'https://www.royalmail.com/track-your-item#/tracking-results/'+n,'Evri':T17,'TCS':T17,'Leopards':T17,'PostEx':T17,'Aramex':T17,'Other':T17};
+const ROLES={pending:'Waiting (no access)',worker:'Team member',admin:'Admin'};
+const ls={get(k){try{return localStorage.getItem('od.'+k)}catch{return null}},set(k,v){try{localStorage.setItem('od.'+k,v)}catch{}}};
+
+let sb=null,me=null,myId=null,canEdit=false,inApp=false,chan=null,selfChan=null;
+let orders=[],profiles=[],cfg=DEF,loaded=false;
+let view=ls.get('view')==='list'?'list':'board',q='',fb=ls.get('brand')||'',fs='',openId=null,lbIdx=0,signup=false;
+const chains={};
+
+/* ---------- helpers ---------- */
+const stages=()=>cfg.stages&&cfg.stages.length?cfg.stages:DEF.stages;
+const sIdx=id=>{const i=stages().findIndex(s=>s.id===id);return i<0?0:i};
+const sOf=o=>stages()[sIdx(o.stage)];
+const shipIdx=()=>{const st=stages(),i=st.findIndex(s=>s.id==='shipped'||/ship|dispatch/i.test(s.name));return i<0?st.length-1:i};
+const shipped=o=>sIdx(o.stage)>=shipIdx();
+const done=o=>sIdx(o.stage)>=stages().length-1;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const late=o=>!!o.due_date&&o.due_date<today()&&!shipped(o);
+const fmtD=d=>{const x=new Date(d+'T00:00');return isNaN(x)?d:x.toLocaleDateString(undefined,{day:'numeric',month:'short'})};
+const ms=t=>typeof t==='number'?t:Date.parse(t||'');
+const ago=t=>{const m=ms(t);if(!m)return'';const s=(Date.now()-m)/1000;if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+' min ago';if(s<86400)return Math.floor(s/3600)+' h ago';if(s<604800)return Math.floor(s/86400)+' d ago';return new Date(m).toLocaleDateString(undefined,{day:'numeric',month:'short'})};
+const nm=id=>!id?'':id===myId?'You':((profiles.find(p=>p.id===id)||{}).name||'Teammate');
+const size=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const team=()=>profiles.filter(p=>p.role!=='pending').sort((a,b)=>a.name.localeCompare(b.name));
+const toEmail=u=>{u=u.trim().toLowerCase();return u.includes('@')?u:u.replace(/[^a-z0-9._-]/g,'')+'@'+(C.USERNAME_DOMAIN||'orderdesk.app')};
+
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,4500)}
+function note(m,info,btn){const n=$('#note');n.className='note'+(info?' info':'');n.innerHTML='<span></span>'+(btn?`<button>${esc(btn)}</button>`:'');n.firstChild.textContent=m;n.hidden=!m}
+function errText(e){const m=String(e&&(e.message||e.error_description||e)||'');if(/row-level security|permission|403|Unauthorized/i.test(m))return"You don't have permission to do that. Ask your admin.";if(/fetch|network|Failed to/i.test(m))return"Couldn't save. Check the internet connection and try again.";if(/exceeded|too large|Payload/i.test(m))return'That file is too large (50 MB max).';return'Something went wrong: '+m}
+
+/* ---------- signed links for private files ---------- */
+const urls=new Map(),want=new Set();let urlT=0;
+function url(path){if(!path)return'';const u=urls.get(path);if(u&&u.exp>Date.now())return u.url;want.add(path);clearTimeout(urlT);urlT=setTimeout(fetchUrls,40);return''}
+async function fetchUrls(){
+  const ps=[...want];want.clear();
+  for(let i=0;i<ps.length;i+=100){
+    const {data}=await sb.storage.from(BUCKET).createSignedUrls(ps.slice(i,i+100),21600);
+    (data||[]).forEach(d=>{if(d.signedUrl)urls.set(d.path,{url:d.signedUrl,exp:Date.now()+20000e3})});
+  }
+  document.querySelectorAll('img[data-p]').forEach(el=>{const u=urls.get(el.dataset.p);if(u&&el.getAttribute('src')!==u.url)el.src=u.url});
+}
+const img=(path,cls,alt,extra)=>{const u=url(path);return `<img${cls?` class="${cls}"`:''} data-p="${esc(path)}"${u?` src="${esc(u)}"`:''} alt="${esc(alt||'')}" loading="lazy"${extra||''}>`};
+
+/* ---------- auth screens ---------- */
+function showAuth(which){
+  inApp=false;$('#app').hidden=true;$('#auth').hidden=false;
+  ['aLogin','aWait','aSetup','aLoad'].forEach(id=>$('#'+id).hidden=id!==which);
+}
+function setSignup(on){signup=on;$('#aNameL').hidden=!on;$('#aGo').textContent=on?'Create account':'Sign in';$('#aSwap').textContent=on?'Already have an account? Sign in':'New to the team? Create an account';$('#aSub').textContent=on?'Pick a username and password. Your admin approves you before you can see orders.':"Sign in to see your team's orders.";$('#aErr').textContent='';document.querySelector('#aForm [name=pass]').autocomplete=on?'new-password':'current-password'}
+$('#aSwap').addEventListener('click',()=>setSignup(!signup));
+$('#aForm').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,val=k=>f.querySelector(`[name="${k}"]`).value,u=val('user').trim(),p=val('pass'),n=val('name').trim(),er=$('#aErr');er.textContent='';
+  if(!u){er.textContent='Enter your username.';return}
+  if(p.length<6){er.textContent='Password must be at least 6 characters.';return}
+  if(signup&&!n){er.textContent='Enter your name so the team knows who you are.';return}
+  $('#aGo').disabled=true;
+  try{
+    if(signup){
+      const {data,error}=await sb.auth.signUp({email:toEmail(u),password:p,options:{data:{name:n}}});
+      if(error)throw error;
+      if(!data.session){er.textContent='Account made, but email confirmation is switched on in Supabase. Your admin needs to turn off "Confirm email" (see the setup guide), then sign in.';return}
+      await afterLogin(data.user);
+    }else{
+      const {data,error}=await sb.auth.signInWithPassword({email:toEmail(u),password:p});
+      if(error)throw error;
+      await afterLogin(data.user);
+    }
+  }catch(x){const m=String(x.message||x);er.textContent=/Invalid login/i.test(m)?'Wrong username or password.':/already registered|already exists/i.test(m)?'That username is taken. Pick another, or sign in.':/invalid/i.test(m)&&/email/i.test(m)?'That username isn\'t allowed. Use letters and numbers only.':errText(x)}
+  finally{$('#aGo').disabled=false}
+});
+document.addEventListener('click',e=>{if(e.target.closest('[data-signout]')){$('#menu').open=false;sb.auth.signOut()}});
+$('#aCheck').addEventListener('click',()=>afterLogin({id:myId}));
+
+async function afterLogin(user){
+  myId=user.id;
+  const {data:p,error}=await sb.from('profiles').select('*').eq('id',myId).maybeSingle();
+  if(error||!p){showAuth('aLogin');$('#aErr').textContent=error?errText(error):'Your account has no profile. Make sure the database setup script was run, then create the account again.';return}
+  me=p;
+  if(p.role==='pending'){
+    showAuth('aWait');$('#aWaitTxt').textContent=`Hi ${p.name||'there'}, your account is waiting for approval. Ask your admin to approve you in Team. This page opens by itself once you're approved.`;
+    if(!selfChan)selfChan=sb.channel('me').on('postgres_changes',{event:'UPDATE',schema:'public',table:'profiles',filter:'id=eq.'+myId},x=>{if(x.new&&x.new.role!=='pending'){sb.removeChannel(selfChan);selfChan=null;afterLogin({id:myId})}}).subscribe();
+    return;
+  }
+  enterApp();
+}
+
+/* ---------- loading and live updates ---------- */
+async function loadOrders(){
+  const all=[];
+  for(let from=0;;from+=1000){
+    const {data,error}=await sb.from('orders').select('*').order('created_at').range(from,from+999);
+    if(error){note("Can't reach the order database right now. Check your internet.",false,'Retry');return}
+    all.push(...data);if(data.length<1000)break;
+  }
+  orders=all;loaded=true;if(!$('#note').hidden&&!/install|Share/i.test($('#note').textContent))note('');render();
+}
+async function loadSettings(){const {data}=await sb.from('settings').select('*').eq('id',1).maybeSingle();if(data)applyCfg(data)}
+function applyCfg(d){const st=Array.isArray(d.stages)?d.stages.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string'):[];cfg={stages:st.length>1?st:DEF.stages,brands:Array.isArray(d.brands)?d.brands.filter(x=>typeof x==='string'):DEF.brands}}
+async function loadProfiles(){
+  const {data}=await sb.from('profiles').select('*').order('created_at');if(!data)return;profiles=data;
+  const mine=data.find(p=>p.id===myId);
+  if(mine&&mine.role!==me.role){me=mine;if(mine.role==='pending'){teardown();afterLogin({id:myId});return}canEdit=mine.role==='admin';perms()}
+  const w=data.filter(p=>p.role==='pending').length;$('#waitDot').hidden=!(canEdit&&w);$('#waitDot').textContent=w;
+  if(!$('#modal').hidden&&$('#tRows'))drawTeam();
+  render();
+}
+function perms(){$('#mTeam').hidden=!canEdit;$('#mSet').hidden=!canEdit;$('#whoAmI').textContent=`Signed in as ${me.name||'you'} · ${ROLES[me.role]}`}
+async function enterApp(){
+  inApp=true;canEdit=me.role==='admin';$('#auth').hidden=true;$('#app').hidden=false;perms();render();
+  await Promise.all([loadSettings(),loadProfiles()]);await loadOrders();
+  if(chan)sb.removeChannel(chan);
+  chan=sb.channel('desk')
+    .on('postgres_changes',{event:'*',schema:'public',table:'orders'},x=>{
+      if(x.eventType==='DELETE'){const id=x.old&&x.old.id;orders=orders.filter(o=>o.id!==id)}
+      else{const r=x.new,i=orders.findIndex(o=>o.id===r.id);if(i<0)orders.push(r);else orders[i]=r}
+      render();
+    })
+    .on('postgres_changes',{event:'*',schema:'public',table:'settings'},x=>{if(x.new)applyCfg(x.new);render()})
+    .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>loadProfiles())
+    .subscribe(st=>{if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')setTimeout(loadOrders,3000)});
+  installHint();
+}
+function teardown(){inApp=false;if(chan){sb.removeChannel(chan);chan=null}orders=[];profiles=[];closeDrawer();closeModal()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&inApp){loadOrders();loadProfiles()}});
+addEventListener('online',()=>{if(inApp)loadOrders()});
+addEventListener('offline',()=>{if(inApp)note("You're offline. Changes will fail until the internet is back.")});
+$('#note').addEventListener('click',e=>{if(e.target.closest('button')){if(/Retry/.test(e.target.textContent))loadOrders();else{ls.set('hint','1');note('')}}});
+
+/* ---------- board and list ---------- */
+function filtered(){
+  const s=q.trim().toLowerCase();
+  return orders.filter(o=>{
+    if(fb&&o.brand!==fb)return false;
+    if(fs==='late'&&!late(o))return false;
+    if(fs==='rush'&&!(o.priority==='Rush'&&!shipped(o)))return false;
+    if(fs==='mine'&&o.assignee!==myId)return false;
+    if(fs&&!['late','rush','mine'].includes(fs)&&sOf(o).id!==fs)return false;
+    if(s&&![o.order_no,o.customer,o.product,o.tracking,o.brand].some(v=>String(v||'').toLowerCase().includes(s)))return false;
+    return true;
+  }).sort((a,b)=>(b.priority==='Rush')-(a.priority==='Rush')||(a.due_date||'9999').localeCompare(b.due_date||'9999')||ms(a.created_at)-ms(b.created_at));
+}
+function render(){
+  if(!inApp)return;
+  const open=orders.filter(o=>!done(o)),lateN=orders.filter(late).length;
+  $('#sub').textContent=!loaded?'Loading orders…':`${plural(open.length,'open order')} · ${lateN} overdue · ${plural(orders.length,'order')} in total`;
+  const bs=new Set([...cfg.brands,...orders.map(o=>o.brand).filter(Boolean)]);
+  $('#fb').innerHTML='<option value="">All brands</option>'+[...bs].map(b=>`<option${b===fb?' selected':''}>${esc(b)}</option>`).join('');
+  const base=orders.filter(o=>!fb||o.brand===fb);
+  const chips=[{k:'',l:'All',n:base.length},{k:'mine',l:'Mine',n:base.filter(o=>o.assignee===myId&&!done(o)).length},{k:'late',l:'Overdue',n:base.filter(late).length,w:1},{k:'rush',l:'Rush',n:base.filter(o=>o.priority==='Rush'&&!shipped(o)).length},...stages().map(s=>({k:s.id,l:s.name,n:base.filter(o=>sOf(o).id===s.id).length}))];
+  $('#strip').innerHTML=chips.map(c=>`<button class="chip${fs===c.k?' on':''}${c.w&&c.n?' warn':''}" data-k="${esc(c.k)}"><b>${c.n}</b>${esc(c.l)}</button>`).join('');
+  document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  const list=filtered(),none=loaded&&!orders.length;
+  $('#empty').hidden=!none;$('#board').hidden=view!=='board'||none;$('#list').hidden=view!=='list'||none;
+  if(view==='board'){
+    const cols=fs&&!['late','rush','mine'].includes(fs)?stages().filter(s=>s.id===fs):stages();
+    $('#board').innerHTML=cols.map(s=>{const os=list.filter(o=>sOf(o).id===s.id);return `<div class="colm"><h2>${esc(s.name)}<span>${os.length}</span></h2>${os.map(card).join('')||'<div class="none">Nothing here</div>'}</div>`}).join('');
+  }else{
+    $('#list').innerHTML=list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Order</th><th>Customer</th><th>Brand</th><th>Stage</th><th>Due</th><th>Assigned</th><th>Tracking</th><th>Updated</th></tr></thead><tbody>${list.map(o=>`<tr data-open="${esc(o.id)}" tabindex="0"><td class="n">${esc(o.order_no||'No number')}${o.priority==='Rush'?' <span class="tag rush">Rush</span>':''}</td><td>${esc(o.customer)}</td><td>${esc(o.brand)}</td><td>${esc(sOf(o).name)}</td><td class="nowrap">${o.due_date?`<span class="${late(o)?'late':''}">${esc(fmtD(o.due_date))}</span>`:''}</td><td>${esc(nm(o.assignee))}</td><td>${esc([o.carrier,o.tracking].filter(Boolean).join(' '))}</td><td class="nowrap">${esc(ago(o.updated_at))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sample">No orders match this filter.</p>';
+  }
+  if(openId)refreshDrawer();
+}
+function card(o){
+  const ph=(o.photos||[])[0],i=sIdx(o.stage),nx=stages()[i+1];
+  const due=o.due_date?`<span class="due${late(o)?' late':''}">${late(o)?'Late · ':'Due '}${esc(fmtD(o.due_date))}</span>`:'';
+  const nf=(o.files||[]).length+(o.links||[]).length;
+  const cnt=[(o.photos||[]).length?plural(o.photos.length,'photo'):'',nf?plural(nf,'file'):'',o.tracking?'Tracked':''].filter(Boolean).join(' · ');
+  return `<article class="card" data-open="${esc(o.id)}" tabindex="0"><div class="ct"><div><div class="no">${esc(o.order_no||'No number')}</div><div class="cu">${esc(o.customer||'')}${o.qty?' · ×'+esc(o.qty):''}</div></div>${ph?img(ph.thumb||ph.path,'th'):''}</div><div class="cm">${o.brand?`<span class="tag">${esc(o.brand)}</span>`:''}${o.priority==='Rush'?'<span class="tag rush">Rush</span>':''}${due}</div><div class="cb"><span class="who">${esc([nm(o.assignee),cnt].filter(Boolean).join(' · '))}</span>${nx?`<button class="adv" data-adv="${esc(o.id)}" title="Move to ${esc(nx.name)}" aria-label="Move to ${esc(nx.name)}">→</button>`:''}</div></article>`;
+}
+
+/* ---------- saving ---------- */
+function save(id,patch,msg){
+  chains[id]=(chains[id]||Promise.resolve()).then(async()=>{
+    const cur=orders.find(o=>o.id===id);if(!cur)return;
+    const p=typeof patch==='function'?patch(cur):patch;if(!p)return;
+    const body={...p,updated_at:new Date().toISOString(),updated_by:myId};
+    if(msg)body.log=[{t:Date.now(),by:myId,m:msg},...(cur.log||[])].slice(0,80);
+    Object.assign(cur,body);render();
+    const {error}=await sb.from('orders').update(body).eq('id',id);
+    if(error)throw error;
+  }).catch(e=>{toast(errText(e));loadOrders()});
+  return chains[id];
+}
+function moveTo(id,sid){
+  const o=orders.find(x=>x.id===id);if(!o||sOf(o).id===sid)return;
+  const s=stages().find(x=>x.id===sid);save(id,{stage:sid,stage_at:new Date().toISOString()},'Moved to '+s.name);
+  if(sIdx(sid)===shipIdx()&&!o.tracking){toast('Marked as shipped. Add the tracking number in the order.');if(openId===id)setTimeout(()=>{const t=document.querySelector('[data-f="tracking"]');if(t)t.focus()},300)}
+}
+
+/* ---------- order drawer ---------- */
+function openDrawer(id){openId=id;const p=$('#panel');p.innerHTML=drawerHTML();$('#drawer').hidden=false;document.body.style.overflow='hidden';refreshDrawer(true);p.scrollTop=0}
+function closeDrawer(){openId=null;$('#drawer').hidden=true;document.body.style.overflow=''}
+const opt=(list,v)=>{const l=v&&!list.includes(v)?[v,...list]:list;return '<option value="">—</option>'+l.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('')};
+function drawerHTML(){
+  return `<div class="dh"><div class="t" id="dHead"></div><button class="x" data-close aria-label="Close">✕</button></div>
+  <div class="sec"><h3>Production stage</h3><div class="step" id="dStep"></div><div class="nextrow" id="dNext"></div></div>
+  <div class="sec"><h3>Order details</h3><div class="g2">
+    <label>Order number<input data-f="order_no" data-l="order number"></label>
+    <label>Customer<input data-f="customer" data-l="customer"></label>
+    <label>Brand<select data-f="brand" data-l="brand"></select></label>
+    <label>Sales channel<select data-f="channel" data-l="channel"></select></label>
+    <label class="wide">Product and specs<textarea data-f="product" rows="3" placeholder="Style, colours, sizes, patches, lettering…"></textarea></label>
+    <label>Quantity<input data-f="qty" data-l="quantity" inputmode="numeric"></label>
+    <label>Due date<input data-f="due_date" data-l="due date" type="date"></label>
+    <label>Priority<select data-f="priority" data-l="priority"><option>Normal</option><option>Rush</option></select></label>
+    <label>Assigned to<select data-f="assignee" data-l="assignee"></select></label>
+  </div></div>
+  <div class="sec"><h3>Order photos <small id="pCount"></small></h3><div class="photos" id="dPhotos"></div>
+    <div class="drop" data-drop="photos"><div class="btns"><button class="btn" data-pick="cam">Take photo</button><button class="btn" data-pick="photos">Choose photos</button></div><div>or drop images here · photos are resized to save data</div><div class="prog" id="prog-photos"></div></div></div>
+  <div class="sec"><h3>Design files <small id="fCount"></small></h3><div class="files" id="dFiles"></div>
+    <div class="drop" data-drop="files"><div class="btns"><button class="btn" data-pick="files">Upload design files</button></div><div>Any file up to 50 MB: AI, PSD, PDF, CDR, DST, PNG… or paste a Drive link below.</div><div class="prog" id="prog-files"></div></div>
+    <div class="linkrow"><input id="linkIn" type="url" placeholder="https://drive.google.com/…" aria-label="File link"><button class="btn" id="linkAdd">Add link</button></div></div>
+  <div class="sec"><h3>Shipping and tracking</h3><div class="trk">
+    <label>Carrier<select data-f="carrier" data-l="carrier"></select></label>
+    <label>Tracking number<input data-f="tracking" data-l="tracking number" autocomplete="off"></label></div><div id="dTrk"></div></div>
+  <div class="sec"><h3>Notes</h3><textarea data-f="notes" rows="4" placeholder="Anything the team should know"></textarea></div>
+  <div class="sec"><h3>Activity</h3><ol class="log" id="dLog"></ol></div>
+  <div class="danger" id="dDel"><button class="btn" id="delBtn">Delete this order</button></div>`;
+}
+function refreshDrawer(first){
+  const o=orders.find(x=>x.id===openId),p=$('#panel');if(!p||$('#drawer').hidden)return;
+  if(!o){$('#dHead').innerHTML='<h2>Order removed</h2><p>Someone deleted this order.</p>';return}
+  const st=stages(),i=sIdx(o.stage),nx=st[i+1];
+  $('#dHead').innerHTML=`<h2>${esc(o.order_no||'No number')}</h2><p>${esc([o.brand,o.customer,st[i].name].filter(Boolean).join(' · '))}${o.updated_at?' · updated '+esc(ago(o.updated_at))+(o.updated_by?' by '+esc(nm(o.updated_by)):''):''}</p>`;
+  $('#dStep').innerHTML=st.map((s,k)=>`<button class="st${k<i?' done':''}${k===i?' cur':''}" data-stage="${esc(s.id)}" aria-current="${k===i?'step':'false'}"><i></i>${esc(s.name)}</button>`).join('');
+  $('#dNext').innerHTML=(nx?`<button class="btn acc" data-stage="${esc(nx.id)}">Move to ${esc(nx.name)} →</button>`:'<span class="sample">This order is complete.</span>')+(i>0?`<button class="btn" data-stage="${esc(st[i-1].id)}">← Back to ${esc(st[i-1].name)}</button>`:'');
+  const sel={brand:opt(cfg.brands,o.brand),channel:opt(CHANNELS,o.channel),carrier:opt(Object.keys(CARRIERS),o.carrier),assignee:'<option value="">Nobody yet</option>'+team().map(m=>`<option value="${esc(m.id)}"${m.id===o.assignee?' selected':''}>${esc(m.name||'Teammate')}${m.id===myId?' (you)':''}</option>`).join('')};
+  for(const f in sel){const el=p.querySelector(`[data-f="${f}"]`);if(first||document.activeElement!==el)el.innerHTML=sel[f]}
+  p.querySelectorAll('[data-f]').forEach(el=>{if(first||document.activeElement!==el)el.value=o[el.dataset.f]??(el.dataset.f==='priority'?'Normal':'')});
+  const ph=o.photos||[];$('#pCount').textContent=ph.length?plural(ph.length,'photo'):'';
+  $('#dPhotos').innerHTML=ph.map((x,k)=>`<div class="ph">${img(x.thumb||x.path,'',x.name||'Order photo',` data-lb="${k}"`)}<button class="rm" data-rmp="${esc(x.path)}" aria-label="Remove photo">✕</button></div>`).join('');
+  const fl=o.files||[],ln=o.links||[];$('#fCount').textContent=fl.length+ln.length?plural(fl.length+ln.length,'file'):'';
+  $('#dFiles').innerHTML=fl.map(f=>{const isImg=/^image\//.test(f.type||'');const ext=(String(f.name||'').split('.').pop()||'file').slice(0,4).toUpperCase();return `<div class="fi"><span class="ico">${isImg?img(f.path):esc(ext)}</span><a href="#" data-dl="${esc(f.path)}" data-name="${esc(f.name||'design-file')}">${esc(f.name||'Design file')}<small>${esc([f.size?size(f.size):'',nm(f.by),ago(f.t)].filter(Boolean).join(' · '))}</small></a><button class="rm" data-rmf="${esc(f.path)}" aria-label="Remove file">✕</button></div>`}).join('')+ln.map((l,k)=>/^https:\/\//i.test(l.url||'')?`<div class="fi"><span class="ico">LINK</span><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label||l.url)}<small>${esc([nm(l.by),ago(l.t)].filter(Boolean).join(' · '))}</small></a><button class="rm" data-rml="${k}" aria-label="Remove link">✕</button></div>`:'').join('');
+  const tn=String(o.tracking||'').trim();
+  $('#dTrk').innerHTML=tn?`<a class="trkgo" href="${esc((CARRIERS[o.carrier]||T17)(encodeURIComponent(tn)))}" target="_blank" rel="noopener">Track ${esc(o.carrier||'parcel')} ${esc(tn)} ↗</a>`:'';
+  $('#dLog').innerHTML=(o.log||[]).slice(0,40).map(l=>`<li><time>${esc(ago(l.t))}</time><span><b>${esc(nm(l.by)||'Someone')}</b> ${esc(String(l.m||'').replace(/^./,c=>c.toLowerCase()))}</span></li>`).join('')||'<li><span class="sample">No activity yet.</span></li>';
+  $('#dDel').hidden=!canEdit;
+}
+
+/* ---------- uploads ---------- */
+async function resize(f,max,qual,always){
+  if(!/^image\/(jpeg|png|webp|heic|heif)$/i.test(f.type))return null;
+  if(!always&&f.size<1.2e6&&/jpeg/.test(f.type))return f;
+  try{const bm=await createImageBitmap(f);const k=Math.min(1,max/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',qual));return b&&(always||b.size<f.size)?b:f}catch{return always?null:f}
+}
+async function put(path,b){const {error}=await sb.storage.from(BUCKET).upload(path,b,{contentType:b.type||'application/octet-stream',cacheControl:'31536000',upsert:false});if(error)throw error}
+async function upload(list,kind){
+  const id=openId,files=[...list];if(!files.length||!id)return;
+  const got=[],pr=$('#prog-'+kind);
+  for(let k=0;k<files.length;k++){
+    const f=files[k];if(pr)pr.textContent=`Uploading ${k+1} of ${files.length}…`;
+    if(f.size>MAXB){toast(f.name+' is over 50 MB. Paste a Drive or Dropbox link instead.');continue}
+    const base=`${id}/${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}`;
+    const safe=(f.name||'file').replace(/[^\w.\-]+/g,'_').slice(-80);
+    try{
+      if(kind==='photos'){
+        const big=(await resize(f,2000,.85))||f,th=await resize(f,480,.72,true);
+        const path=`${base}-${big===f?safe:safe.replace(/\.\w+$/,'')+'.jpg'}`;await put(path,big);
+        let thumb='';if(th){thumb=`${base}-thumb.jpg`;try{await put(thumb,th)}catch{thumb=''}}
+        got.push({path,thumb,name:f.name,size:big.size,type:big.type||'image/jpeg',by:myId,t:Date.now()});
+      }else{const path=`${base}-${safe}`;await put(path,f);got.push({path,name:f.name,size:f.size,type:f.type||'',by:myId,t:Date.now()})}
+    }catch(e){toast(f.name+": couldn't upload. "+errText(e))}
+  }
+  if(pr)pr.textContent='';
+  if(got.length)save(id,cur=>({[kind]:[...(cur[kind]||[]),...got]}),`Added ${plural(got.length,kind==='photos'?'photo':'design file')}`);
+}
+async function download(path,name){
+  const w=window.open('','_blank');
+  const {data,error}=await sb.storage.from(BUCKET).createSignedUrl(path,600,{download:name});
+  if(error||!data){if(w)w.close();toast(errText(error));return}
+  if(w)w.location=data.signedUrl;else location.href=data.signedUrl;
+}
+
+/* ---------- dialogs ---------- */
+function openModal(html){$('#mbox').innerHTML=html;$('#modal').hidden=false;const f=$('#mbox').querySelector('input,select,textarea');if(f&&matchMedia('(pointer:fine)').matches)f.focus()}
+function closeModal(){$('#modal').hidden=true}
+function newOrder(){
+  openModal(`<h2>New order</h2><form id="nf" novalidate><div class="g2">
+    <label>Order number *<input name="order_no" placeholder="e.g. EV-1043 or #5521"></label>
+    <label>Customer<input name="customer" placeholder="Name or company"></label>
+    <label>Brand<select name="brand">${opt(cfg.brands,fb)}</select></label>
+    <label>Sales channel<select name="channel">${opt(CHANNELS,'')}</select></label>
+    <label class="wide">Product and specs<textarea name="product" rows="3" placeholder="Style, colours, sizes, patches, lettering…"></textarea></label>
+    <label>Quantity<input name="qty" inputmode="numeric"></label>
+    <label>Due date<input name="due_date" type="date"></label>
+    <label>Priority<select name="priority"><option>Normal</option><option>Rush</option></select></label>
+    <label>Assigned to<select name="assignee"><option value="">Nobody yet</option>${team().map(m=>`<option value="${esc(m.id)}">${esc(m.name||'Teammate')}</option>`).join('')}</select></label>
+  </div><p class="hint">Add photos and design files on the next screen.</p><div class="err" id="nErr"></div>
+  <div class="acts"><button type="button" class="btn" data-mclose>Cancel</button><button class="btn acc" id="nSave">Create order</button></div></form>`);
+  $('#nf').addEventListener('submit',async e=>{
+    e.preventDefault();const d=Object.fromEntries(new FormData(e.target));d.order_no=(d.order_no||'').trim();
+    if(!d.order_no){$('#nErr').textContent='Add an order number.';return}
+    if(orders.some(o=>String(o.order_no||'').toLowerCase()===d.order_no.toLowerCase())&&!e.target.dataset.dup){e.target.dataset.dup=1;$('#nErr').textContent='An order with this number already exists. Press Create again to add it anyway.';return}
+    $('#nSave').disabled=true;const now=new Date().toISOString();
+    const row={order_no:d.order_no,customer:(d.customer||'').trim(),brand:d.brand||'',channel:d.channel||'',product:(d.product||'').trim(),qty:(d.qty||'').trim(),due_date:d.due_date||null,priority:d.priority||'Normal',assignee:d.assignee||null,stage:stages()[0].id,stage_at:now,created_by:myId,updated_by:myId,updated_at:now,log:[{t:Date.now(),by:myId,m:'Created the order'}]};
+    const {data,error}=await sb.from('orders').insert(row).select().single();
+    if(error){$('#nErr').textContent=errText(error);$('#nSave').disabled=false;return}
+    if(!orders.some(o=>o.id===data.id))orders.push(data);closeModal();render();openDrawer(data.id);
+  });
+}
+function settings(){
+  let st=stages().map(s=>({...s}));
+  const draw=()=>{$('#sRows').innerHTML=st.map((s,k)=>`<div class="srow"><input value="${esc(s.name)}" data-sn="${k}" aria-label="Stage ${k+1}"><button type="button" data-up="${k}" aria-label="Move up">↑</button><button type="button" data-dn="${k}" aria-label="Move down">↓</button><button type="button" data-del="${k}" aria-label="Remove stage">✕</button></div>`).join('')};
+  openModal(`<h2>Stages and brands</h2><h3>Production stages</h3><p class="hint">First to last. Orders in a removed stage move to the first stage.</p><div id="sRows"></div><button type="button" class="btn" id="sAdd">+ Add stage</button>
+  <h3>Brands</h3><p class="hint">One per line.</p><textarea id="sBr" rows="6">${esc(cfg.brands.join('\n'))}</textarea><div class="err" id="sErr"></div>
+  <div class="acts"><button type="button" class="btn" data-mclose>Cancel</button><button type="button" class="btn acc" id="sSave">Save for everyone</button></div>`);
+  draw();
+  $('#mbox').oninput=e=>{const k=e.target.dataset.sn;if(k!=null)st[+k].name=e.target.value};
+  $('#mbox').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if(d.up!=null&&+d.up>0){const k=+d.up;[st[k-1],st[k]]=[st[k],st[k-1]];draw()}
+    else if(d.dn!=null&&+d.dn<st.length-1){const k=+d.dn;[st[k+1],st[k]]=[st[k],st[k+1]];draw()}
+    else if(d.del!=null){if(st.length>2){st.splice(+d.del,1);draw()}else $('#sErr').textContent='Keep at least two stages.'}
+    else if(b.id==='sAdd'){st.push({id:'s'+Date.now().toString(36),name:''});draw();const ins=$('#sRows').querySelectorAll('input');ins[ins.length-1].focus()}
+    else if(b.id==='sSave'){
+      const clean=st.map(s=>({id:s.id,name:s.name.trim()})).filter(s=>s.name);if(clean.length<2){$('#sErr').textContent='Keep at least two named stages.';return}
+      const brands=[...new Set($('#sBr').value.split('\n').map(x=>x.trim()).filter(Boolean))];
+      b.disabled=true;const {error}=await sb.from('settings').update({stages:clean,brands,updated_at:new Date().toISOString()}).eq('id',1);
+      if(error){$('#sErr').textContent=errText(error);b.disabled=false;return}
+      applyCfg({stages:clean,brands});closeModal();render();toast('Saved for everyone.');
+    }};
+}
+function teamDlg(){
+  const link=location.href.split('#')[0].split('?')[0];
+  openModal(`<h2>Team and approvals</h2><p class="hint">To add someone: send them this link. They tap “Create account”, then you set them to Team member here. Set someone back to Waiting to take away their access.</p>
+  <div class="copyrow"><input id="tLink" readonly value="${esc(link)}" aria-label="App link"><button class="btn" id="tCopy">Copy</button></div>
+  <div id="tRows" style="margin-top:14px"></div><div class="err" id="tErr"></div><div class="acts"><button class="btn acc" data-mclose>Done</button></div>`);
+  drawTeam();
+  $('#mbox').onclick=e=>{if(e.target.id==='tCopy'){navigator.clipboard&&navigator.clipboard.writeText(link).then(()=>toast('Link copied.'),()=>{$('#tLink').select()})}};
+  $('#mbox').onchange=async e=>{const el=e.target;const id=el.dataset.tr||el.dataset.tn;if(!id)return;const patch=el.dataset.tr?{role:el.value}:{name:el.value.trim()};
+    const {error}=await sb.from('profiles').update(patch).eq('id',id);if(error)$('#tErr').textContent=errText(error);else{toast(el.dataset.tr?'Access updated.':'Name updated.');loadProfiles()}};
+}
+function drawTeam(){
+  const rows=[...profiles].sort((a,b)=>(a.role!=='pending')-(b.role!=='pending')||a.name.localeCompare(b.name));
+  $('#tRows').innerHTML=rows.map(p=>`<div class="trow${p.role==='pending'?' wait':''}"><input data-tn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Name"><select data-tr="${esc(p.id)}"${p.id===myId?' disabled':''} aria-label="Access">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k===p.role?' selected':''}>${v}</option>`).join('')}</select>${p.role==='pending'?'<small>Wants to join. Choose Team member to let them in.</small>':''}</div>`).join('');
+}
+function lightbox(k){const o=orders.find(x=>x.id===openId),ph=(o&&o.photos)||[];if(!ph.length)return;lbIdx=(k+ph.length)%ph.length;const u=url(ph[lbIdx].path);const im=$('#lbImg');im.dataset.p=ph[lbIdx].path;if(u)im.src=u;else im.removeAttribute('src');$('#lbCap').textContent=`${lbIdx+1} of ${ph.length} · ${ph[lbIdx].name||''}`;$('#lb').hidden=false}
+
+/* ---------- install ---------- */
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('#mInstall').hidden=false});
+$('#mInstall').addEventListener('click',async()=>{$('#menu').open=false;if(deferred){deferred.prompt();deferred=null;$('#mInstall').hidden=true}});
+function installHint(){const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;if(standalone||ls.get('hint'))return;if(/iphone|ipad|ipod/i.test(navigator.userAgent))note('Install on your iPhone: tap the Share button, then “Add to Home Screen”.',true,'Got it')}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- events ---------- */
+$('#q').addEventListener('input',e=>{q=e.target.value;render()});
+$('#fb').addEventListener('change',e=>{fb=e.target.value;ls.set('brand',fb);render()});
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;ls.set('view',view);render()});
+$('#strip').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;fs=fs===b.dataset.k?'':b.dataset.k;render()});
+$('#newBtn').addEventListener('click',newOrder);$('#newBtn2').addEventListener('click',newOrder);
+$('#mSet').addEventListener('click',()=>{$('#menu').open=false;settings()});
+$('#mTeam').addEventListener('click',()=>{$('#menu').open=false;teamDlg()});
+document.addEventListener('click',e=>{const m=$('#menu');if(m.open&&!e.target.closest('#menu'))m.open=false});
+document.querySelector('main').addEventListener('click',e=>{const a=e.target.closest('[data-adv]');if(a){e.stopPropagation();const o=orders.find(x=>x.id===a.dataset.adv);const nx=o&&stages()[sIdx(o.stage)+1];if(nx)moveTo(o.id,nx.id);return}const c=e.target.closest('[data-open]');if(c)openDrawer(c.dataset.open)});
+document.querySelector('main').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.open)openDrawer(e.target.dataset.open)});
+const P=$('#panel');
+P.addEventListener('change',e=>{const el=e.target,f=el.dataset.f;if(!f||!openId)return;const o=orders.find(x=>x.id===openId);if(!o)return;
+  let v=el.value;if(el.tagName!=='TEXTAREA')v=v.trim();if((f==='due_date'||f==='assignee')&&!v)v=null;if((o[f]??'')===(v??''))return;
+  const msg=f==='notes'?'Updated the notes':f==='product'?'Updated the product details':f==='assignee'?(v?'Assigned it to '+nm(v):'Removed the assignee'):`Set ${el.dataset.l} to ${f==='due_date'&&v?fmtD(v):v||'blank'}`;
+  save(openId,{[f]:v},msg)});
+P.addEventListener('click',e=>{
+  if(e.target.closest('[data-close]')){closeDrawer();return}
+  const im=e.target.closest('[data-lb]');if(im){lightbox(+im.dataset.lb);return}
+  const dl=e.target.closest('[data-dl]');if(dl){e.preventDefault();download(dl.dataset.dl,dl.dataset.name);return}
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.stage){moveTo(openId,d.stage);return}
+  if(d.pick){$(d.pick==='cam'?'#pickCam':d.pick==='photos'?'#pickPhotos':'#pickFiles').click();return}
+  if(d.rmp||d.rmf){const kind=d.rmp?'photos':'files',path=d.rmp||d.rmf;const it=((orders.find(o=>o.id===openId)||{})[kind]||[]).find(x=>x.path===path);
+    save(openId,cur=>({[kind]:(cur[kind]||[]).filter(x=>x.path!==path)}),kind==='photos'?'Removed a photo':'Removed '+((it&&it.name)||'a design file')).then(()=>{if(canEdit&&it)sb.storage.from(BUCKET).remove([it.path,it.thumb].filter(Boolean))});return}
+  if(d.rml!=null){const k=+d.rml;save(openId,cur=>({links:(cur.links||[]).filter((_,j)=>j!==k)}),'Removed a file link');return}
+  if(b.id==='linkAdd'){const v=$('#linkIn').value.trim();if(!/^https:\/\/\S+$/i.test(v)){toast('Paste a full link starting with https://');return}let label=v;try{const u=new URL(v);label=u.hostname.replace(/^www\./,'')+(u.pathname.length>1?u.pathname.slice(0,40):'')}catch{}$('#linkIn').value='';save(openId,cur=>({links:[...(cur.links||[]),{url:v,label,by:myId,t:Date.now()}]}),'Added a file link');return}
+  if(b.id==='delBtn'){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap again to delete for everyone';setTimeout(()=>{b.classList.remove('sure');b.textContent='Delete this order'},4000);return}
+    const id=openId,o=orders.find(x=>x.id===id);closeDrawer();
+    sb.from('orders').delete().eq('id',id).then(({error})=>{if(error){toast(errText(error));return}orders=orders.filter(x=>x.id!==id);render();toast('Order deleted.');
+      const paths=o?[...(o.photos||[]).flatMap(x=>[x.path,x.thumb]),...(o.files||[]).map(x=>x.path)].filter(Boolean):[];if(paths.length)sb.storage.from(BUCKET).remove(paths)})}
+});
+P.addEventListener('dragover',e=>{const z=e.target.closest('[data-drop]');if(z){e.preventDefault();z.classList.add('over')}});
+P.addEventListener('dragleave',e=>{const z=e.target.closest('[data-drop]');if(z)z.classList.remove('over')});
+P.addEventListener('drop',e=>{const z=e.target.closest('[data-drop]');if(!z)return;e.preventDefault();z.classList.remove('over');upload(e.dataTransfer.files,z.dataset.drop)});
+['#pickPhotos','#pickCam'].forEach(s=>$(s).addEventListener('change',e=>{upload(e.target.files,'photos');e.target.value=''}));
+$('#pickFiles').addEventListener('change',e=>{upload(e.target.files,'files');e.target.value=''});
+$('#modal').addEventListener('click',e=>{if(e.target.closest('[data-mclose]'))closeModal()});
+$('#lb').addEventListener('click',e=>{if(e.target.closest('.lp'))lightbox(lbIdx-1);else if(e.target.closest('.ln'))lightbox(lbIdx+1);else if(e.target.id!=='lbImg')$('#lb').hidden=true});
+document.addEventListener('keydown',e=>{if(!$('#lb').hidden){if(e.key==='Escape')$('#lb').hidden=true;if(e.key==='ArrowLeft')lightbox(lbIdx-1);if(e.key==='ArrowRight')lightbox(lbIdx+1);return}if(e.key==='Escape'){if(!$('#modal').hidden)closeModal();else if(openId)closeDrawer()}});
+
+/* ---------- start ---------- */
+(async()=>{
+  const ok=C.SUPABASE_URL&&C.SUPABASE_KEY&&!/YOUR-/.test(C.SUPABASE_URL+C.SUPABASE_KEY);
+  if(!ok||!window.supabase){showAuth('aSetup');if(ok)$('#aSetup p').textContent="Couldn't load the app. Check the internet connection and reopen it.";return}
+  sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'){teardown();me=null;myId=null;setSignup(false);showAuth('aLogin')}});
+  const {data}=await sb.auth.getSession();
+  if(data&&data.session)await afterLogin(data.session.user);else{setSignup(false);showAuth('aLogin')}
+})();
+}
+</script>
+</body>
+</html>
