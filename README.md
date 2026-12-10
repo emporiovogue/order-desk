@@ -115,6 +115,16 @@ The connection is a Shopify webhook: Shopify admin → Settings → Notification
 
 **Order photos:** custom "Design Your Own" orders show the customer's front and back design previews. Stock jackets show up to 5 product photos (front, back, sleeves). The database keeps a copy of the store's product photos and refreshes it every 6 hours, so new products are picked up automatically.
 
+## Passwords
+
+Nobody can see a password, not even an admin. If someone forgets theirs:
+
+1. Open **Team & access** and tap **Reset password** under their name.
+2. Type a new password or tap **Make one for me**, then **Set new password**.
+3. Send them the username and new password with **Send on WhatsApp** or **Copy**. They can sign in straight away.
+
+Keep **Sign them out on all phones** ticked if a phone is lost or someone else may know the old password. Only admins can reset passwords (checked by the `admin-reset-password` Edge Function). The sign-in screen's "Forgot your password?" tells people to ask their admin.
+
 ## Vendors, bills and dues
 
 The **Money** section (Dues & payments, Bills, Vendors) tracks what you owe your suppliers.

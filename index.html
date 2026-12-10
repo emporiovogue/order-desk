@@ -97,6 +97,8 @@ label input,label select,label textarea{color:var(--ink);font-weight:400}
       <div class="err" id="aErr"></div>
       <button class="btn pri" id="aGo">Sign in</button>
     </form>
+    <button class="linkb" id="aForgot" type="button">Forgot your password?</button>
+    <p class="hint" id="aForgotTxt" hidden style="text-align:center;margin:4px 0 0">Ask your admin to set a new password for you. They can do it in Team &amp; access, and you can sign in with it straight away.</p>
     <button class="linkb" id="aSwap">New to the team? Create an account</button>
   </div>
   <div class="abox card" id="aWait" hidden>
@@ -183,6 +185,9 @@ label input,label select,label textarea{color:var(--ink);font-weight:400}
 .tabs svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tabs .add span{width:44px;height:44px;margin-top:-2px;border-radius:12px;background:var(--ink);color:var(--surface);display:grid;place-items:center;font-size:24px;line-height:1}
 .subnav{display:none}
+.pwbtn{border:0;background:none;color:var(--acc);font-size:12.5px;font-weight:500;padding:6px 0 0;min-height:0;grid-column:1/-1;justify-self:start}
+.pwrow{display:flex;gap:8px}.pwrow input{flex:1;font-family:ui-monospace,Menlo,monospace}.pwrow .btn{flex:none}
+.pwshow{border:1px solid var(--line);border-radius:10px;overflow:hidden}.pwshow div{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}.pwshow div:first-child{border-top:0}.pwshow span{color:var(--mut)}.pwshow b{font-family:ui-monospace,Menlo,monospace;font-size:15px;user-select:all}
 @media(max-width:600px){.tbl.stack.ledg td.r.amt{grid-column:2;grid-row:1}.tbl.stack.ledg td.r.amt:empty{display:none}.tbl.stack.ledg td.r.bal2{grid-column:2;grid-row:2;font-size:12px;font-weight:500;color:var(--mut)}.tbl.stack.ledg td.r.bal2::before{content:'Balance '}.tbl.stack.ledg td:nth-child(2){grid-column:1}}
 @media(max-width:860px){
   .subnav:not([hidden]){display:flex;gap:4px;padding:3px;margin:0 0 12px;background:var(--soft);border:1px solid var(--line);border-radius:12px}
@@ -674,8 +679,9 @@ const img=(path,cls,alt,extra)=>{const u=url(path);return `<img${cls?` class="${
 
 /* ---------- auth screens ---------- */
 function showAuth(which){inApp=false;$('#app').hidden=true;$('#auth').hidden=false;['aLogin','aWait','aSetup','aLoad'].forEach(id=>$('#'+id).hidden=id!==which)}
-function setSignup(on){signup=on;$('#aNameL').hidden=!on;$('#aGo').textContent=on?'Create account':'Sign in';$('#aTitle').textContent=on?'Create account':'Sign in';$('#aSwap').textContent=on?'Already have an account? Sign in':'New to the team? Create an account';$('#aSub').textContent=on?'Pick a username and password. Your admin approves you before you can see orders.':"Sign in to see your team's orders.";$('#aErr').textContent='';document.querySelector('#aForm [name=pass]').autocomplete=on?'new-password':'current-password'}
+function setSignup(on){signup=on;$('#aForgot').hidden=on;$('#aForgotTxt').hidden=true;$('#aNameL').hidden=!on;$('#aGo').textContent=on?'Create account':'Sign in';$('#aTitle').textContent=on?'Create account':'Sign in';$('#aSwap').textContent=on?'Already have an account? Sign in':'New to the team? Create an account';$('#aSub').textContent=on?'Pick a username and password. Your admin approves you before you can see orders.':"Sign in to see your team's orders.";$('#aErr').textContent='';document.querySelector('#aForm [name=pass]').autocomplete=on?'new-password':'current-password'}
 $('#aSwap').addEventListener('click',()=>setSignup(!signup));
+$('#aForgot').addEventListener('click',()=>{$('#aForgotTxt').hidden=!$('#aForgotTxt').hidden});
 $('#aForm').addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,val=k=>f.querySelector(`[name="${k}"]`).value,u=val('user').trim(),p=val('pass'),n=val('name').trim(),er=$('#aErr');er.textContent='';
   if(!u){er.textContent='Enter your username.';return}
@@ -1068,7 +1074,7 @@ function teamDlg(){
   <div class="copyrow"><input id="tLink" readonly value="${esc(link)}" aria-label="App link"><button class="btn" id="tCopy">Copy</button></div>
   <div id="tRows" style="margin-top:14px"></div><div class="err" id="tErr"></div><div class="acts"><button class="btn pri" data-mclose>Done</button></div>`);
   drawTeam();
-  $('#mbox').onclick=e=>{if(e.target.id==='tCopy'){navigator.clipboard&&navigator.clipboard.writeText(link).then(()=>toast('Link copied.'),()=>{$('#tLink').select()})}};
+  $('#mbox').onclick=e=>{const pw=e.target.closest('[data-pw]');if(pw){pwDlg(pw.dataset.pw);return}if(e.target.id==='tCopy'){navigator.clipboard&&navigator.clipboard.writeText(link).then(()=>toast('Link copied.'),()=>{$('#tLink').select()})}};
   $('#mbox').onchange=async e=>{const el=e.target;let id,patch,msg;
     if(el.dataset.perm){id=el.dataset.uid;const p=profiles.find(x=>x.id===id);const pr={...(p.perms||{})};pr[el.dataset.perm]=el.checked;
       if((el.dataset.perm==='money_edit'||el.dataset.perm==='bills_edit')&&el.checked)pr.money_view=true;if(el.dataset.perm==='money_view'&&!el.checked){pr.money_edit=false;pr.bills_edit=false}
@@ -1079,9 +1085,34 @@ function teamDlg(){
     else return;
     const {error}=await sb.from('profiles').update(patch).eq('id',id);if(error)$('#tErr').textContent=errText(error);else{toast(msg);loadProfiles()}};
 }
+const genPw=()=>{const c='abcdefghjkmnpqrstuvwxyz23456789',u='ABCDEFGHJKMNPQRSTUVWXYZ',v=new Uint32Array(10);crypto.getRandomValues(v);let s=[...v].map(x=>c[x%c.length]).join('');const i=v[0]%10;return s.slice(0,i)+u[v[1]%u.length]+s.slice(i+1)};
+function pwDlg(uid){
+  const p=profiles.find(x=>x.id===uid);if(!p||!me||me.role!=='admin')return;const self=uid===myId,first=(p.name||'them').split(' ')[0];
+  openModal(`<h2>Reset password for ${esc(p.name)}</h2><p class="hint">Nobody can see a password, not even an admin. Set a new one here, then send it to ${esc(first)}. They can sign in with it straight away.</p>
+  <label>New password<div class="pwrow"><input id="pwNew" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="At least 8 characters"><button type="button" class="btn" id="pwGen">Make one for me</button></div></label>
+  ${self?'':`<label class="ck" style="margin-top:12px"><input type="checkbox" id="pwOut" checked>Sign ${esc(first)} out on all phones (use this if a phone is lost or someone else knows the old password)</label>`}
+  <div class="err" id="pwErr"></div><div class="acts"><button class="btn" id="pwBack">Back</button><button class="btn pri" id="pwGo">Set new password</button></div>`);
+  $('#mbox').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.id==='pwBack'||b.id==='pwDone'){teamDlg();return}
+    if(b.id==='pwGen'){$('#pwNew').value=genPw();return}
+    if(b.id==='pwCopy'||b.id==='pwWa'){const t=b.dataset.t;if(b.id==='pwWa'){window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener');return}
+      navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('Copied. Paste it in a message to '+first+'.'),()=>toast("Couldn't copy. Select the text and copy it."));return}
+    if(b.id!=='pwGo')return;
+    const pw=$('#pwNew').value.trim();if(pw.length<8){$('#pwErr').textContent='Use at least 8 characters, or tap Make one for me.';return}
+    b.disabled=true;b.textContent='Saving…';$('#pwErr').textContent='';
+    let res;try{const {data,error}=await sb.functions.invoke('admin-reset-password',{body:{user_id:uid,password:pw,signout:!self&&$('#pwOut').checked}});
+      if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error}catch{}throw new Error(m)}res=data}
+    catch(x){$('#pwErr').textContent=String(x&&x.message||x).replace(/^Error:\s*/,'');b.disabled=false;b.textContent='Set new password';return}
+    const link=location.href.split('#')[0].split('?')[0],msg=`Order Desk sign-in\n${link}\nUsername: ${res.username}\nPassword: ${pw}`;
+    $('#mbox').innerHTML=`<h2>Password changed</h2><p class="hint">${self?'Use this the next time you sign in.':`Send these to ${esc(first)}.${res.signedOut?` ${esc(first)} has been signed out on every phone and must sign in again with the new password.`:''}`}</p>
+    <div class="pwshow"><div><span>Username</span><b>${esc(res.username)}</b></div><div><span>New password</span><b>${esc(pw)}</b></div></div>
+    <p class="hint" style="margin-top:10px">This password won't be shown again once you close this.</p>
+    <div class="acts">${self?'':`<button class="btn" id="pwWa" data-t="${esc(msg)}">Send on WhatsApp</button>`}<button class="btn" id="pwCopy" data-t="${esc(msg)}">Copy</button><button class="btn pri" id="pwDone">Done</button></div>`;
+  };
+}
 function drawTeam(){
   const rows=[...profiles].sort((a,b)=>(a.role!=='pending')-(b.role!=='pending')||a.name.localeCompare(b.name));
-  $('#tRows').innerHTML=rows.map(p=>`<div class="trow${p.role==='pending'?' wait':''}"><input data-tn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Name"><select data-tr="${esc(p.id)}"${p.id===myId?' disabled':''} aria-label="Access">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k===p.role?' selected':''}>${v}</option>`).join('')}</select>${p.role==='pending'?'<small>Wants to join. Choose Team member to let them in.</small>':p.role==='admin'?'<div class="full">Full access to everything, including money and team settings.</div>':`<div class="perms">${PERMS.map(([k,l])=>`<label class="ck"><input type="checkbox" data-uid="${esc(p.id)}" data-perm="${k}"${(p.perms||{})[k]?' checked':''}>${esc(l)}</label>`).join('')}</div>`}</div>`).join('');
+  $('#tRows').innerHTML=rows.map(p=>`<div class="trow${p.role==='pending'?' wait':''}"><input data-tn="${esc(p.id)}" value="${esc(p.name)}" aria-label="Name"><select data-tr="${esc(p.id)}"${p.id===myId?' disabled':''} aria-label="Access">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k===p.role?' selected':''}>${v}</option>`).join('')}</select>${p.role==='pending'?'<small>Wants to join. Choose Team member to let them in.</small>':p.role==='admin'?'<div class="full">Full access to everything, including money and team settings.</div>':`<div class="perms">${PERMS.map(([k,l])=>`<label class="ck"><input type="checkbox" data-uid="${esc(p.id)}" data-perm="${k}"${(p.perms||{})[k]?' checked':''}>${esc(l)}</label>`).join('')}</div>`}<button type="button" class="pwbtn" data-pw="${esc(p.id)}">Reset password</button></div>`).join('');
 }
 function lightbox(k){const o=orders.find(x=>x.id===openId),ph=(o&&o.photos)||[];if(!ph.length)return;lbIdx=(k+ph.length)%ph.length;const x=ph[lbIdx],u=x.url?sized(x.url,1600):url(x.path);const im=$('#lbImg');if(x.url)delete im.dataset.p;else im.dataset.p=x.path;if(u)im.src=u;else im.removeAttribute('src');$('#lbCap').textContent=`${lbIdx+1} of ${ph.length} · ${ph[lbIdx].name||''}`;$('#lb').hidden=false}
 
